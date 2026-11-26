@@ -79,7 +79,8 @@ internal sealed class RecorderEditorSession : IDisposable
     {
         next = next.Sanitized(Duration);
         if (next.Equals(Document)) return false;
-        if (newStep)
+        // A drag is one step however many times it commits.
+        if (newStep && _gestureBase is null)
         {
             _undo.Add(Document);
             if (_undo.Count > UndoLimit) _undo.RemoveAt(0);
@@ -91,6 +92,23 @@ internal sealed class RecorderEditorSession : IDisposable
         ScheduleSave();
         Changed?.Invoke();
         return true;
+    }
+
+    private RecorderEditDocument? _gestureBase;
+
+    /// <summary>Starts a drag: every change until <see cref="EndGesture"/> is one undo step.</summary>
+    public void BeginGesture() => _gestureBase = Document;
+
+    public void EndGesture()
+    {
+        if (_gestureBase is { } start && !start.Equals(Document))
+        {
+            _undo.Add(start);
+            if (_undo.Count > UndoLimit) _undo.RemoveAt(0);
+            _redo.Clear();
+            Changed?.Invoke();
+        }
+        _gestureBase = null;
     }
 
     public void Undo()

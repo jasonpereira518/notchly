@@ -310,15 +310,54 @@ internal sealed class ScreenRecorderService : IFeatureService
 
     // MARK: After the recording
 
-    /// <summary>Hands a finished take on. The editor and export arrive with the editor; until then the master is saved as it is.</summary>
+    /// <summary>
+    /// Hands a finished take on, as upstream does: the editor opens on it, unless that was switched off (or the disk ran out), when it is
+    /// exported as it is and the take is thrown away.
+    /// </summary>
     private void Deliver(RecordingTake take)
     {
         if (take.StoppedForDisk) QuickToolHud.Show("Recording stopped, the disk is almost full");
         Taken?.Invoke(take);
+        if (_settings.GetBool(DefaultsKey.RecorderOpenEditor) && !take.StoppedForDisk) { RecorderEditorWindow.OpenTake(_app, take); return; }
+        _ = SaveDirectlyAsync(take);
     }
 
-    /// <summary>A take is ready to edit or save. The editor subscribes; with no subscriber the take is just kept.</summary>
+    /// <summary>A take is ready to edit or save.</summary>
     public event Action<RecordingTake>? Taken;
+
+    private async Task SaveDirectlyAsync(RecordingTake take)
+    {
+        try
+        {
+            QuickToolHud.Show("Saving the recording…");
+            var duration = take.Duration.TotalSeconds;
+            var track = File.Exists(take.Files.Pointer) ? RecorderPointerTrack.Decoded(File.ReadAllBytes(take.Files.Pointer)) : new RecorderPointerTrack();
+            var typing = File.Exists(take.Files.Typing) ? RecorderTypingTrack.Decoded(File.ReadAllBytes(take.Files.Typing)) : new RecorderTypingTrack();
+            var zooms = _settings.GetBool(DefaultsKey.RecorderAutomaticZoom)
+                ? RecorderMotion.ZoomSegments(track.Clicks, typing.Times, duration)
+                    .Select(z => new RecorderTimeline.ZoomSegment(Guid.NewGuid(), z.Start, z.End, RecorderSupport.DefaultZoomAmount)).ToList()
+                : [];
+            var document = new RecorderEditDocument { KeepsSystemAudio = take.HasSystemAudio, KeepsMicrophone = take.HasMicrophone, ZoomSegments = zooms, ZoomsGenerated = true }
+                .Applying(RecorderLook.Clean).Sanitized(duration);
+            var (folder, name) = RecorderNaming.ResolveDestination(_settings.GetString(DefaultsKey.RecorderSaveFolder), null, DateTime.Now, "mp4",
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Directory.Exists, File.Exists);
+            var path = Path.Combine(folder, name);
+            var fps = RecorderSupport.SanitizedFrameRate(_settings.GetInt(DefaultsKey.RecorderFrameRate));
+            await RecordingExporter.ExportAsync(new ExportRequest(take, document, track, duration, path, RecorderExportFormat.Video, fps), null, CancellationToken.None);
+            using (var frames = SequentialFrames.Open(take.Files.Video))
+                if (frames?.FrameAt(0.05) is { } frame) _app.Captures.AddRecording(path, new CapturedImage(frame.Bgra, frame.Width, frame.Height, frame.Width * 4));
+            if (_settings.GetBool(DefaultsKey.ScreenshotAddToShelf) && _settings.IsAvailable(AppFeature.Shelf)) _app.Shelf.AddFiles([path]);
+            QuickToolHud.Show("Saved " + name);
+            try { Directory.Delete(take.Folder, true); } catch (IOException) { }
+        }
+        catch (Exception e)
+        {
+            // Nothing is lost: the editor opens on the take so it can be saved by hand.
+            Log.Warning(e, "The recording could not be saved directly");
+            _dispatcher.Invoke(() => RecorderEditorWindow.OpenTake(_app, take));
+        }
+    }
 
     // MARK: Helpers
 

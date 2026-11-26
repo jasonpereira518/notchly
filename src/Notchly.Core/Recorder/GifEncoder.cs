@@ -26,6 +26,9 @@ public sealed class GifEncoderOptions
 
     /// <summary>Worker threads that compress the pictures of a batch; 0 uses the processor count, capped at 8.</summary>
     public int MaxDegreeOfParallelism { get; init; }
+
+    /// <summary>Whether the file asks viewers to play it again and again (the NETSCAPE loop block). Default true; the media tools' GIF maker can turn it off.</summary>
+    public bool Loops { get; init; } = true;
 }
 
 /// <summary>
@@ -297,10 +300,13 @@ public sealed class GifEncoder : IDisposable
         header.Write(0); // background colour index
         header.Write(0); // pixel aspect ratio
         header.Write(table);
-        // Loop forever, matching the previous exporter.
-        header.Write(new byte[] { 0x21, 0xFF, 11 });
-        header.Write("NETSCAPE2.0"u8);
-        header.Write(new byte[] { 3, 1, 0, 0, 0 });
+        // Loop forever, matching the previous exporter (the media tools' GIF maker can ask for a single play).
+        if (_options.Loops)
+        {
+            header.Write(new byte[] { 0x21, 0xFF, 11 });
+            header.Write("NETSCAPE2.0"u8);
+            header.Write(new byte[] { 3, 1, 0, 0, 0 });
+        }
         _output.Write(header.AsSpan());
         _globalTable = table;
         _headerWritten = true;

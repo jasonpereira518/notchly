@@ -408,6 +408,15 @@ public class RecorderGifEncoderTests
     }
 
     [Fact]
+    public void AFileWrittenWithoutLoopsHasNoLoopBlock()
+    {
+        var data = Encode(new[] { GifTestPictures.Solid(8, 8, 0xFF0000) }, 8, 8, options: new GifEncoderOptions { Loops = false });
+        Assert.True(data.AsSpan().IndexOf("NETSCAPE2.0"u8) < 0);
+        Assert.Equal(-1, GifTestDecoder.Decode(data).LoopCount);
+        Assert.True(GifTestDecoder.Decode(data).Terminated);
+    }
+
+    [Fact]
     public void TheLoopBlockFollowsTheGlobalTableAndPrecedesTheFirstPicture()
     {
         var data = Encode(new[] { GifTestPictures.Solid(8, 8, 0xFF0000) }, 8, 8);

@@ -91,7 +91,7 @@ internal static class RecordingExporter
         var prepared = Prepare(request, request.Document.ResolvedGifFrameRate);
         RunOnSta(() =>
         {
-            using var frames = SequentialFrames.Open(request.Take.Files.Video) ?? throw new InvalidOperationException("The recording could not be read.");
+            using var frames = SequentialFrames.Open(request.Take.Files.Video, request.Take.Rotation) ?? throw new InvalidOperationException("The recording could not be read.");
             var renderer = new RecorderFrameRenderer(prepared.Plan, request.Document, request.Track);
             var width = (int)prepared.Plan.CanvasSize.Width;
             var height = (int)prepared.Plan.CanvasSize.Height;
@@ -198,7 +198,7 @@ internal static class RecordingExporter
     {
         RunOnSta(() =>
         {
-            using var frames = SequentialFrames.Open(request.Take.Files.Video) ?? throw new InvalidOperationException("The recording could not be read.");
+            using var frames = SequentialFrames.Open(request.Take.Files.Video, request.Take.Rotation) ?? throw new InvalidOperationException("The recording could not be read.");
             var renderer = new RecorderFrameRenderer(prepared.Plan, request.Document, request.Track);
             var width = (int)prepared.Plan.CanvasSize.Width;
             var height = (int)prepared.Plan.CanvasSize.Height;

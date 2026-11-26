@@ -51,7 +51,7 @@ internal sealed class RecorderEditorSession : IDisposable
     /// <summary>Opens a take; null when its master cannot be read.</summary>
     public static RecorderEditorSession? Open(RecordingTake take, bool automaticZoom)
     {
-        var reader = SequentialFrames.Open(take.Files.Video);
+        var reader = SequentialFrames.Open(take.Files.Video, take.Rotation);
         if (reader is null) return null;
         var duration = reader.Duration.TotalSeconds > 0 ? reader.Duration.TotalSeconds : take.Duration.TotalSeconds;
         var document = File.Exists(take.Files.Edit)

@@ -4,8 +4,8 @@ using Notchly.Core.Recorder;
 
 namespace Notchly.App.Recorder;
 
-/// <summary>What a stopped recording left: the take folder, how long it ran and why it stopped.</summary>
-internal sealed record RecordingTake(string Folder, TimeSpan Duration, int Width, int Height, bool StoppedForDisk, bool HasSystemAudio, bool HasMicrophone, double DisplayScale)
+/// <summary>What a stopped recording left: the take folder, how long it ran and why it stopped. <paramref name="Rotation"/> is the clockwise turn an imported phone video is shown at (0 for a recording).</summary>
+internal sealed record RecordingTake(string Folder, TimeSpan Duration, int Width, int Height, bool StoppedForDisk, bool HasSystemAudio, bool HasMicrophone, double DisplayScale, int Rotation = 0)
 {
     public RecorderTakeFiles Files => new(Folder);
 }

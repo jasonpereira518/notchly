@@ -3,6 +3,7 @@
 // backup and which imported values are accepted. The file is JSON instead of a plist.
 using System.Text.Json;
 using Notchly.Core.Capture;
+using Notchly.Core.Recorder;
 using System.Text.Json.Nodes;
 
 namespace Notchly.Core.Settings;
@@ -36,6 +37,8 @@ public static class SettingsBackup
         DefaultsKey.CommandBarFileScopes, DefaultsKey.CommandBarPositionOffset, DefaultsKey.CommandBarUsage, DefaultsKey.CommandBarQueryHabits, DefaultsKey.CommandBarQueryHabitKey,
         // Where the last screenshot area was, and the running file number, belong to this machine's displays and folders.
         DefaultsKey.ScreenshotLastRegion, DefaultsKey.ScreenshotFileNumberNext, DefaultsKey.ScreenshotSaveFolder,
+        // The recorder's folder and microphone name things on this machine.
+        DefaultsKey.RecorderSaveFolder, DefaultsKey.RecorderMicrophoneDevice,
     };
 
     public static string Export(SettingsStore store)
@@ -68,6 +71,8 @@ public static class SettingsBackup
             DefaultsKey.ScreenshotWatermarkPresets => WatermarkPortability.PortablePresets(raw),
             DefaultsKey.ScreenshotBackdropStyle => BackdropPortability.PortableStyle(raw),
             DefaultsKey.ScreenshotBackdropPresets => BackdropPortability.PortablePresets(raw),
+            // A saved look's pictures are private files on this PC: the backup keeps the looks only.
+            DefaultsKey.RecorderEditorPresets => RecorderPresetPortability.PortablePresets(raw),
             _ => node,
         };
     }
@@ -82,6 +87,7 @@ public static class SettingsBackup
             DefaultsKey.ScreenshotWatermarkPresets => WatermarkPortability.RestoredPresets(raw, local),
             DefaultsKey.ScreenshotBackdropStyle => BackdropPortability.RestoredStyle(raw, local),
             DefaultsKey.ScreenshotBackdropPresets => BackdropPortability.RestoredPresets(raw, local),
+            DefaultsKey.RecorderEditorPresets => RecorderPresetPortability.RestoredPresets(raw, local),
             _ => node,
         };
     }

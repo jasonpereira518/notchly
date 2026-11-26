@@ -204,7 +204,7 @@ public static class FeatureCatalog
         // Tools
         g = FeatureGroup.Tools;
         Add(AppFeature.QuickLauncher, g, "Quick panel", "A floating palette of favorite tools.", Glyph.Launch, none, true, WindowsStatus.Ported, "M9",
-            "Ctrl+Win+V opens a grid of tools, or the island's Tools page. Tiles for features not built yet (Cleaner, Package manager, Media, Uninstaller, Recorder) stay hidden.");
+            "Ctrl+Win+V opens a grid of tools, or the island's Tools page. Tiles for features not built yet (Cleaner, Package manager, Media, Uninstaller) stay hidden.");
         Add(AppFeature.QuickToggles, g, "Quick toggles", "Dark mode, hide desktop icons, refresh rate, lock and more.", Glyph.Toggles, none, true, WindowsStatus.Ported, "M6");
         Add(AppFeature.QuitApps, g, "Quit apps", "See every open app and quit them one by one or all at once.", Glyph.Close, none, false, WindowsStatus.Ported, "M6");
         Add(AppFeature.ColorPicker, g, "Color picker", "Copy a screen color as HEX, RGB or HSL.", Glyph.Eyedropper, none, true, WindowsStatus.Ported, "M9",
@@ -230,7 +230,8 @@ public static class FeatureCatalog
             "The floating pad. The island's Scratchpad page comes with the launcher.");
         Add(AppFeature.CommandBar, g, "Command bar", "Search apps, windows, files and commands; calculate and convert.", Glyph.Command, none, true, WindowsStatus.Ported, "M9",
             "Alt+Space by default, off until turned on. Apps, windows, files, emoji, menu items, selected text, settings pages and your links; sums, units, dates and colors. No scripts, no droplet animation.");
-        Add(AppFeature.ScreenRecorder, g, "Screen recording", "Record with system audio and microphone, then trim and export.", Glyph.Record, none, true, P, "M10");
+        Add(AppFeature.ScreenRecorder, g, "Screen recording", "Record with system audio and microphone, then trim and export.", Glyph.Record, none, true, WindowsStatus.Ported, "M10",
+            "Records an area, a window or a display with system sound and the microphone, then opens an editor for trimming, zoom, captions and export to MP4 or GIF. The shortcut is off until you turn it on.");
         Add(AppFeature.Wallpaper, g, "Wallpaper", "Set wallpapers per display.", Glyph.Wallpaper, none, false, WindowsStatus.Ported, "M9",
             "Windows' own pictures and your own images and folders, set through the wallpaper object. No Apple catalog.");
         Add(AppFeature.KillProcess, g, "Kill process", "Find and stop misbehaving processes.", Glyph.Stop, none, false, WindowsStatus.Ported, "M6");

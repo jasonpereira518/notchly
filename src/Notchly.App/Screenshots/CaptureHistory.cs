@@ -79,6 +79,36 @@ public sealed class CaptureHistory : IRecentCaptureStorage
         }
     }
 
+    /// <summary>Keeps a finished recording in the history: its own file stays where it is and only a thumbnail is stored here.</summary>
+    public RecentCaptureEntry? AddRecording(string path, CapturedImage thumbnailSource)
+    {
+        try
+        {
+            lock (_gate)
+            {
+                if (!_store.LoadIfNeeded()) return null;
+            }
+            Directory.CreateDirectory(Folder);
+            var id = Guid.NewGuid();
+            var thumbName = RecentCapturePolicy.ThumbnailFileName(id);
+            File.WriteAllBytes(Path.Combine(Folder, thumbName), ImageCodec.EncodePng(ImageCodec.Thumbnail(thumbnailSource)));
+            var entry = new RecentCaptureEntry(id, RecentCaptureKind.Recording, DateTimeOffset.Now, null, path, thumbName, null, null, null, null, null);
+            lock (_gate)
+            {
+                if (!_store.LoadIfNeeded()) { TryDelete(thumbName); return null; }
+                _store.Prepend(entry, SizeOf);
+                _store.Persist();
+            }
+            Changed?.Invoke();
+            return entry;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(e, "A recording could not be added to the history");
+            return null;
+        }
+    }
+
     public void Remove(Guid id)
     {
         lock (_gate)

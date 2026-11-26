@@ -21,8 +21,18 @@ namespace Notchly.App.Platform.Capture;
 /// <summary>What the overlay returned: the area in screen pixels, the frozen pixels when it was frozen, and the window if one was clicked.</summary>
 public sealed record ScreenshotPick(Native.RECT Area, CapturedImage? Image, CapturableWindow? Window, string DisplayId, RectD ViewRect, ScreenCaptureTool Tool);
 
+/// <summary>The recorder's two sound switches, shown under the chooser while the Record tab is up (upstream writes them through to the same settings).</summary>
+public sealed class RecorderAudioChoice
+{
+    public bool SystemAudio { get; set; }
+    public bool Microphone { get; set; }
+    public event Action? Changed;
+    public void Notify() => Changed?.Invoke();
+}
+
 public sealed class ScreenshotOverlayOptions
 {
+    public RecorderAudioChoice? Audio { get; init; }
     public IReadOnlyList<ScreenCaptureTool> Tools { get; init; } = [ScreenCaptureTool.Screenshot];
     public ScreenCaptureTool Tool { get; set; } = ScreenCaptureTool.Screenshot;
     public bool Frozen { get; init; } = true;
@@ -61,7 +71,7 @@ public sealed class ScreenshotOverlay
 
     public bool Open()
     {
-        if (_options.HighlightWindows || _options.Tool == ScreenCaptureTool.Screenshot) _windows = CapturableWindows.List(_options.IncludeOwnWindows);
+        if (_options.HighlightWindows || PicksWindows) _windows = CapturableWindows.List(_options.IncludeOwnWindows);
         foreach (var display in Displays.All())
         {
             CapturedImage? image = null;
@@ -87,7 +97,7 @@ public sealed class ScreenshotOverlay
     private void SelectTool(ScreenCaptureTool tool)
     {
         if (!_options.Tools.Contains(tool) || tool == _options.Tool) return;
-        if (tool is ScreenCaptureTool.Screenshot or ScreenCaptureTool.Scrolling)
+        if (tool is ScreenCaptureTool.Screenshot or ScreenCaptureTool.Scrolling or ScreenCaptureTool.Recording)
         {
             _options.Tool = tool;
             foreach (var surface in _surfaces) surface.RefreshChrome();
@@ -117,10 +127,14 @@ public sealed class ScreenshotOverlay
     private string Hint()
     {
         var repeat = _options.Regions.RepeatTarget(_surfaces.Select(s => s.DisplayId).ToList(), false) is not null ? "  R repeats the last area." : "";
+        if (_options.Tool == ScreenCaptureTool.Recording) return "Drag the area to record, or click a window. Enter records this screen. Esc cancels." + repeat;
         return _options.Tool == ScreenCaptureTool.Scrolling
             ? "Drag the area to scroll through. Esc cancels." + repeat
             : "Drag an area, or click a window. L loupe, C copies the colour, Esc cancels." + repeat;
     }
+
+    /// <summary>Whether a click on a window picks it: a screenshot of it, or a recording of it.</summary>
+    private bool PicksWindows => _options.Tool is ScreenCaptureTool.Screenshot or ScreenCaptureTool.Recording;
 
     private static string Label(ScreenCaptureTool tool) => tool switch
     {
@@ -231,6 +245,27 @@ public sealed class ScreenshotOverlay
                 tab.MouseLeftButtonDown += (_, e) => { e.Handled = true; _owner.SelectTool(chosen); };
                 _tabs.Children.Add(tab);
             }
+            // Sound choices belong to the recorder alone (upstream shows them under its chooser tab).
+            if (_owner._options.Tool.CapturesAudio() && _owner._options.Audio is { } audio)
+            {
+                _tabs.Children.Add(new Border { Width = 1, Margin = new Thickness(8, 4, 8, 4), Background = new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)) });
+                void Toggle(string label, Func<bool> get, Action<bool> set)
+                {
+                    var chip = new Border { Padding = new Thickness(10, 5, 10, 5), CornerRadius = new CornerRadius(8), Margin = new Thickness(2, 0, 2, 0), Cursor = Cursors.Hand };
+                    var text = new TextBlock { FontSize = 12, Foreground = Brushes.White };
+                    void Paint()
+                    {
+                        text.Text = (get() ? "✓ " : "") + label;
+                        chip.Background = get() ? new SolidColorBrush(Color.FromArgb(0x55, 0x2E, 0x8C, 0xFF)) : Brushes.Transparent;
+                    }
+                    chip.Child = text;
+                    chip.MouseLeftButtonDown += (_, e) => { e.Handled = true; set(!get()); audio.Notify(); Paint(); };
+                    Paint();
+                    _tabs.Children.Add(chip);
+                }
+                Toggle("System audio", () => audio.SystemAudio, value => audio.SystemAudio = value);
+                Toggle("Microphone", () => audio.Microphone, value => audio.Microphone = value);
+            }
             _chooser.Visibility = ShowChooser && _owner._options.Tools.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             Layout();
         }
@@ -265,7 +300,7 @@ public sealed class ScreenshotOverlay
         /// <summary>The pickable windows in this display's own view coordinates (DIPs), front to back.</summary>
         private IReadOnlyList<ScreenshotSelection.PickableWindow> ViewWindows()
         {
-            if (!_owner._options.HighlightWindows && _owner._options.Tool != ScreenCaptureTool.Screenshot) return [];
+            if (!_owner._options.HighlightWindows && !_owner.PicksWindows) return [];
             var entries = _owner._windows.Select((w, i) => new ScreenshotSelection.WindowListEntry(
                 (uint)i, w.ProcessId, new RectD(w.Bounds.Left, w.Bounds.Top, w.Bounds.Width, w.Bounds.Height), IsUntitled: w.Title.Length == 0)).ToList();
             var allowed = ScreenshotSelection.PickableWindows(entries, Environment.ProcessId, true, []);
@@ -305,7 +340,7 @@ public sealed class ScreenshotOverlay
         {
             if (!_session.IsDragging) return;
             _canvas.ReleaseMouseCapture();
-            var windowsAllowed = _owner._options.Tool == ScreenCaptureTool.Screenshot;
+            var windowsAllowed = _owner.PicksWindows;
             var release = _session.Release(ToPoint(e.GetPosition(_canvas)), false, windowsAllowed, _pickable);
             _selection.Visibility = Visibility.Collapsed;
             _dim.Data = new RectangleGeometry(new Rect(0, 0, _canvas.ActualWidth, _canvas.ActualHeight));
@@ -340,7 +375,7 @@ public sealed class ScreenshotOverlay
 
         private void UpdateHover(PointD point)
         {
-            if (!_owner._options.HighlightWindows || _owner._options.Tool != ScreenCaptureTool.Screenshot) { _hover.Visibility = Visibility.Collapsed; return; }
+            if (!_owner._options.HighlightWindows || !_owner.PicksWindows) { _hover.Visibility = Visibility.Collapsed; return; }
             if (ScreenshotSelection.WindowAt(point, _pickable) is not { } window) { _hover.Visibility = Visibility.Collapsed; return; }
             var f = window.Frame;
             Canvas.SetLeft(_hover, f.X); Canvas.SetTop(_hover, f.Y); _hover.Width = f.Width; _hover.Height = f.Height;
@@ -379,7 +414,14 @@ public sealed class ScreenshotOverlay
                 var h = Math.Min(_image.Height - y, area.Bottom - b.Top - y);
                 if (w > 0 && h > 0) image = _image.Crop(new RectD(x, y, w, h));
             }
-            _owner.Finish(new ScreenshotPick(area, image, window, DisplayId, target.Frame, ScreenCaptureTool.Screenshot), null);
+            _owner.Finish(new ScreenshotPick(area, image, window, DisplayId, target.Frame, _owner._options.Tool), null);
+        }
+
+        /// <summary>Records the whole display this overlay covers (Enter on the Record tab).</summary>
+        private void PickDisplay()
+        {
+            var b = _display.Bounds;
+            _owner.Finish(new ScreenshotPick(b, null, null, DisplayId, ViewBounds, _owner._options.Tool), null);
         }
 
         // MARK: Loupe
@@ -415,6 +457,7 @@ public sealed class ScreenshotOverlay
             {
                 case Key.Escape: _owner.Cancel(); e.Handled = true; return;
                 case Key.Space: _session.SpaceIsDown = true; e.Handled = true; return;
+                case Key.Enter when _owner._options.Tool == ScreenCaptureTool.Recording && Contains(CursorX(), CursorY()): PickDisplay(); e.Handled = true; return;
                 case Key.L: _owner._loupeOn = _image is not null && !_owner._loupeOn; if (Native.GetCursorPos(out var lp)) UpdateLoupe(PointFromScreen(lp)); e.Handled = true; return;
                 case Key.R: RepeatLast(); e.Handled = true; return;
                 case Key.C when modifiers == ModifierKeys.None: CopyColor(); e.Handled = true; return;

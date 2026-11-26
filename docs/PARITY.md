@@ -2,7 +2,7 @@
 
 Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate whenever a feature's status changes.
 
-**62 ported**, 7 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
+**63 ported**, 6 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
 
 ## Windows & Taskbar
 
@@ -72,7 +72,7 @@ Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate wheneve
 
 | Upstream id | Feature | Status | Milestone | Windows notes |
 |---|---|---|---|---|
-| `quickLauncher` | Quick panel | ✅ Ported | M9 | Ctrl+Win+V opens a grid of tools, or the island's Tools page. Tiles for features not built yet (Cleaner, Package manager, Media, Uninstaller, Recorder) stay hidden. |
+| `quickLauncher` | Quick panel | ✅ Ported | M9 | Ctrl+Win+V opens a grid of tools, or the island's Tools page. Tiles for features not built yet (Cleaner, Package manager, Media, Uninstaller) stay hidden. |
 | `quickToggles` | Quick toggles | ✅ Ported | M6 |  |
 | `quitApps` | Quit apps | ✅ Ported | M6 |  |
 | `colorPicker` | Color picker | ✅ Ported | M9 | A frozen screen with a magnifier; HEX, RGB, HSL or SwiftUI. Upstream's system sampler fallback and loupe zoom options are not built. |
@@ -88,7 +88,7 @@ Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate wheneve
 | `radialMenu` | Radial menu | ✅ Ported | M9 | Hold the Forward mouse button (or Ctrl+Alt+Win+Space), move toward a slice and let go. Off until turned on. No Now Playing slice, no trackpad tap. |
 | `scratchpad` | Scratchpad | ✅ Ported | M9 | The floating pad. The island's Scratchpad page comes with the launcher. |
 | `commandBar` | Command bar | ✅ Ported | M9 | Alt+Space by default, off until turned on. Apps, windows, files, emoji, menu items, selected text, settings pages and your links; sums, units, dates and colors. No scripts, no droplet animation. |
-| `screenRecorder` | Screen recording | 🛠️ Planned | M10 |  |
+| `screenRecorder` | Screen recording | ✅ Ported | M10 | Records an area, a window or a display with system sound and the microphone, then opens an editor for trimming, zoom, captions and export to MP4 or GIF. The shortcut is off until you turn it on. |
 | `wallpaper` | Wallpaper | ✅ Ported | M9 | Windows' own pictures and your own images and folders, set through the wallpaper object. No Apple catalog. |
 | `killProcess` | Kill process | ✅ Ported | M6 |  |
 | `portManager` | Port manager | ✅ Ported | M6 |  |

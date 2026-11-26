@@ -163,11 +163,11 @@ internal static class EditorRenderer
         }
     }
 
-    private static Brush Solid(double[] c) => new SolidColorBrush(Color.FromRgb(B(c[0]), B(c[1]), B(c[2])));
+    internal static Brush Solid(double[] c) => new SolidColorBrush(Color.FromRgb(B(c[0]), B(c[1]), B(c[2])));
 
     private static byte B(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
 
-    private static Brush Gradient(IReadOnlyList<(double Red, double Green, double Blue)> stops, Rect canvas)
+    internal static Brush Gradient(IReadOnlyList<(double Red, double Green, double Blue)> stops, Rect canvas)
     {
         var (start, end) = BackdropGeometry.GradientEndpoints(new SizeD(canvas.Width, canvas.Height));
         var brush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(start.X, start.Y), EndPoint = new Point(end.X, end.Y) };

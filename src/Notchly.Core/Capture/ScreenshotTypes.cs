@@ -20,11 +20,6 @@ public static class ScreenCaptureTools
         [ScreenCaptureTool.Screenshot, ScreenCaptureTool.Recording, ScreenCaptureTool.Text,
          ScreenCaptureTool.Color, ScreenCaptureTool.Scrolling];
 
-    // The recorder's keys are not in DefaultsKey yet (the recorder is a later milestone); they keep
-    // the upstream names so a settings backup round-trips.
-    private const string RecorderShortcutEnabledKey = "recorderShortcutEnabled";
-    private const string RecorderShowCaptureMenuKey = "recorderShowCaptureMenuOnShortcut";
-
     /// <summary>The key that picks the mode in the chooser.</summary>
     public static string ShortcutKey(this ScreenCaptureTool tool) => tool switch
     {
@@ -55,7 +50,7 @@ public static class ScreenCaptureTools
     {
         ScreenCaptureTool.Screenshot => DefaultsKey.ScreenshotShortcutEnabled,
         ScreenCaptureTool.Scrolling => DefaultsKey.ScreenshotScrollingShortcutEnabled,
-        ScreenCaptureTool.Recording => RecorderShortcutEnabledKey,
+        ScreenCaptureTool.Recording => DefaultsKey.RecorderShortcutEnabled,
         ScreenCaptureTool.Text => DefaultsKey.ScreenOcrShortcutEnabled,
         _ => DefaultsKey.ColorPickerShortcutEnabled,
     };
@@ -64,7 +59,7 @@ public static class ScreenCaptureTools
     {
         ScreenCaptureTool.Screenshot => DefaultsKey.ScreenshotShowCaptureMenuOnShortcut,
         ScreenCaptureTool.Scrolling => DefaultsKey.ScreenshotScrollingShowCaptureMenuOnShortcut,
-        ScreenCaptureTool.Recording => RecorderShowCaptureMenuKey,
+        ScreenCaptureTool.Recording => DefaultsKey.RecorderShowCaptureMenuOnShortcut,
         ScreenCaptureTool.Text => DefaultsKey.ScreenOcrShowCaptureMenuOnShortcut,
         _ => DefaultsKey.ColorPickerShowCaptureMenuOnShortcut,
     };

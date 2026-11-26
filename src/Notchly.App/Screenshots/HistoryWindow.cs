@@ -24,7 +24,7 @@ internal sealed class HistoryWindow : FluentWindow
     private static HistoryWindow? _current;
     private readonly ScreenshotService _service;
     private readonly WrapPanel _grid = new() { Margin = new Thickness(4) };
-    private readonly TextBlock _empty = new() { Text = "No screenshots yet", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0), Opacity = 0.7 };
+    private readonly TextBlock _empty = new() { Text = "Nothing captured yet", HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0), Opacity = 0.7 };
     private readonly Action _changed;
 
     public static void Show(ScreenshotService service)
@@ -38,7 +38,7 @@ internal sealed class HistoryWindow : FluentWindow
     private HistoryWindow(ScreenshotService service)
     {
         _service = service;
-        Title = "Recent screenshots";
+        Title = "Recent captures";
         Width = 760;
         Height = 560;
         MinWidth = 420;
@@ -50,7 +50,7 @@ internal sealed class HistoryWindow : FluentWindow
         clear.Click += (_, _) => service.History.Clear();
         _empty.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-        var title = new TextBlock { Text = "Recent screenshots", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = "Recent captures", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         DockPanel.SetDock(clear, Dock.Right);
         header.Children.Add(clear);
@@ -90,9 +90,17 @@ internal sealed class HistoryWindow : FluentWindow
         tile.MouseLeftButtonUp += (_, _) => Open(entry);
         var menu = new ContextMenu();
         MenuItem Item(string header, Action action) { var item = new MenuItem { Header = header }; item.Click += (_, _) => action(); return item; }
-        menu.Items.Add(Item("Edit", () => Open(entry)));
-        menu.Items.Add(Item("Copy", () => WithImage(entry, image => _service.CopyToClipboard(image, entry.Scale ?? 1))));
-        menu.Items.Add(Item("Pin", () => WithImage(entry, image => _service.Pin(image, entry.Scale ?? 1, AreaOf(entry, image)))));
+        if (entry.Kind == RecentCaptureKind.Recording)
+        {
+            caption.Text = "▶  " + caption.Text;
+            menu.Items.Add(Item("Play", () => Open(entry)));
+        }
+        else
+        {
+            menu.Items.Add(Item("Edit", () => Open(entry)));
+            menu.Items.Add(Item("Copy", () => WithImage(entry, image => _service.CopyToClipboard(image, entry.Scale ?? 1))));
+            menu.Items.Add(Item("Pin", () => WithImage(entry, image => _service.Pin(image, entry.Scale ?? 1, AreaOf(entry, image)))));
+        }
         menu.Items.Add(Item("Show in folder", () => { if (_service.History.PathOf(entry) is { } path) ShellActions.Reveal(path); }));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Remove", () => _service.History.Remove(entry.Id)));
@@ -100,7 +108,12 @@ internal sealed class HistoryWindow : FluentWindow
         return tile;
     }
 
-    private void Open(RecentCaptureEntry entry) => WithImage(entry, image => _service.OpenEditor(image, entry.Scale ?? 1));
+    private void Open(RecentCaptureEntry entry)
+    {
+        if (entry.Kind != RecentCaptureKind.Recording) { WithImage(entry, image => _service.OpenEditor(image, entry.Scale ?? 1)); return; }
+        if (entry.RecordingPath is { } video && File.Exists(video)) ShellActions.Open(video);
+        else QuickToolHud.Show("That recording is gone");
+    }
 
     private void WithImage(RecentCaptureEntry entry, Action<CapturedImage> action)
     {

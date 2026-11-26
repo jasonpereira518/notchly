@@ -618,5 +618,23 @@ public static class DefaultsKey
     public const string ScreenshotPreviewEnabled = "screenshotPreviewEnabled";
     public const string ScreenshotPreviewDuration = "screenshotPreviewDuration";
     public const string PanelUtilityScreenshot = "panelUtilityScreenshot";
+    // Screen recorder. Names match upstream so a settings backup round-trips; the machine-only ones are left out of a backup.
+    public const string RecorderShortcutEnabled = "recorderShortcutEnabled";
+    public const string RecorderShortcut = "recorderShortcut";
+    public const string RecorderShowCaptureMenuOnShortcut = "recorderShowCaptureMenuOnShortcut";
+    public const string RecorderCountdown = "recorderCountdown";
+    public const string RecorderQuality = "recorderQuality";
+    public const string RecorderFrameRate = "recorderFrameRate";
+    public const string RecorderSystemAudio = "recorderSystemAudio";
+    public const string RecorderMicrophone = "recorderMicrophone";
+    public const string RecorderMicrophoneDevice = "recorderMicrophoneDevice";
+    public const string RecorderSaveFolder = "recorderSaveFolder";
+    public const string RecorderOpenEditor = "recorderOpenEditor";
+    public const string RecorderAutomaticZoom = "recorderAutomaticZoom";
+    public const string RecorderGifSize = "recorderGIFSize";
+    public const string RecorderGifFrameRate = "recorderGIFFrameRate";
+    public const string RecorderEditorPresets = "recorderEditorPresets";
+    public const string RecorderExportFormat = "recorderExportFormat";
+    public const string PanelUtilityScreenRecorder = "panelUtilityScreenRecorder";
     public const string ScreenshotLastRegion = "screenshotLastRegion";
 }

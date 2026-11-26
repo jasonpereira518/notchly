@@ -25,7 +25,7 @@ internal sealed class QuickLauncherService : IFeatureService, IQuickLauncherHost
     [
         QuickLauncherItem.KeepAwake, QuickLauncherItem.Toggles, QuickLauncherItem.MicMute, QuickLauncherItem.ScreenOcr, QuickLauncherItem.ColorPicker,
         QuickLauncherItem.Clipboard, QuickLauncherItem.WindowLayout, QuickLauncherItem.Cleaning, QuickLauncherItem.UrlCleaner,
-        QuickLauncherItem.CameraPreview, QuickLauncherItem.Scratchpad, QuickLauncherItem.Screenshot,
+        QuickLauncherItem.CameraPreview, QuickLauncherItem.Scratchpad, QuickLauncherItem.Screenshot, QuickLauncherItem.ScreenRecorder,
     ];
 
     private readonly App _app;
@@ -112,6 +112,7 @@ internal sealed class QuickLauncherService : IFeatureService, IQuickLauncherHost
             case QuickLauncherAction.KeepAwakeToggle: _app.Features.Get<Energy.KeepAwakeService>(AppFeature.KeepAwake)?.Toggle(); return true;
             case QuickLauncherAction.MicMuteToggle: _app.Features.Get<Sound.MicMuteService>(AppFeature.MicMute)?.Toggle(); return true;
             case QuickLauncherAction.ScreenOcrCapture: _app.Features.Get<ScreenTextService>(AppFeature.ScreenOCR)?.Capture(); return true;
+            case QuickLauncherAction.ScreenRecorderToggle: _app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle(); return true;
             case QuickLauncherAction.ScreenshotCapture: _app.Features.Get<ScreenshotService>(AppFeature.Screenshot)?.CaptureArea(); return true;
             case QuickLauncherAction.ColorPickerPick: _app.Features.Get<ColorPickerService>(AppFeature.ColorPicker)?.Pick(); return true;
             case QuickLauncherAction.CameraShowInIsland:

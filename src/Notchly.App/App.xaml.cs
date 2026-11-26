@@ -133,6 +133,7 @@ public partial class App : Application
         Features.Bind(AppFeature.UrlCleaner, () => new Pasteboard.UrlCleanerService(Settings, ClipboardWatch));
         Features.Bind(AppFeature.ColorPicker, () => new Tools.ColorPickerService(Settings, Hotkeys, Dispatcher));
         Features.Bind(AppFeature.Screenshot, () => new Screenshots.ScreenshotService(this));
+        Features.Bind(AppFeature.ScreenRecorder, () => new Recorder.ScreenRecorderService(this));
         Features.Bind(AppFeature.ScreenOCR, () => new Tools.ScreenTextService(Settings, Hotkeys, Dispatcher));
         Features.Bind(AppFeature.RadialMenu, () => new Radial.RadialMenuService(this));
         Features.Bind(AppFeature.QuickLauncher, () => new Launcher.QuickLauncherService(this));

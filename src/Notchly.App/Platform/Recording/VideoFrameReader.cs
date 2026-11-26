@@ -224,13 +224,15 @@ internal sealed unsafe class VideoFrameReader : IDisposable
                 if (length < (uint)(rowStep * (_codedHeight - 1) + codedRow)) return null;
                 var rowBytes = Width * 4;
                 var pixels = reuse is not null && reuse.Length == rowBytes * Height ? reuse : new byte[rowBytes * Height];
-                var bottomUp = _stride < 0;
+                // The converter's RGB32 is a bottom-up DIB whatever sign the stride attribute carries (measured on this PC: it reads positive).
+                const bool bottomUp = true;
                 fixed (byte* destination = pixels)
                 {
                     for (var row = 0; row < Height; row++)
                     {
                         var codedRowIndex = _cropY + row;
-                        var sourceRow = bottomUp ? _codedHeight - 1 - codedRowIndex : codedRowIndex;
+                        // The picture fills the first rows of the buffer, bottom row first; macroblock padding (368 rows for 360) follows it.
+                        var sourceRow = bottomUp ? _cropY + Height - 1 - row : codedRowIndex;
                         var source = data + (long)sourceRow * rowStep + _cropX * 4;
                         var target = destination + (long)row * rowBytes;
                         Buffer.MemoryCopy(source, target, rowBytes, rowBytes);

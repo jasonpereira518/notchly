@@ -7,7 +7,7 @@ using Windows.Storage.FileProperties;
 
 namespace Notchly.App.MediaTools;
 
-/// <summary>A video's facts: its stored size, the clockwise turn it is shown at, its length, frame rate and whether it has sound.</summary>
+/// <summary>A video's facts: its stored size, the clockwise turn that stands it upright, its length, frame rate and whether it has sound.</summary>
 internal sealed record VideoFacts(int Width, int Height, int Rotation, TimeSpan Duration, double FrameRate, bool HasAudio, long Bytes)
 {
     /// <summary>The size it is shown at (width and height swap for a sideways phone video).</summary>
@@ -30,11 +30,14 @@ internal static class MediaVideoProbe
             var frameRate = extra.TryGetValue("System.Video.FrameRate", out var rate) && rate is uint thousandths ? thousandths / 1000.0 : 0;
             var hasAudio = extra.TryGetValue("System.Audio.SampleRate", out var hertz) && hertz is uint and > 0
                            || extra.TryGetValue("System.Audio.ChannelCount", out var channels) && channels is uint and > 0;
+            // Windows reports the file's own rotation flag, which Media Foundation defines counter-clockwise (measured with the system
+            // transcoder: a file flagged 90 is shown with its top-left corner at the bottom-left). The turn to show it upright is the
+            // clockwise complement.
             var rotation = video.Orientation switch
             {
-                VideoOrientation.Rotate90 => 90,
+                VideoOrientation.Rotate90 => 270,
                 VideoOrientation.Rotate180 => 180,
-                VideoOrientation.Rotate270 => 270,
+                VideoOrientation.Rotate270 => 90,
                 _ => 0,
             };
             return new VideoFacts((int)video.Width, (int)video.Height, rotation, video.Duration, frameRate, hasAudio, new FileInfo(path).Length);

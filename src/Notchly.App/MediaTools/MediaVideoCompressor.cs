@@ -59,7 +59,7 @@ internal static class MediaVideoCompressor
             }
             else
             {
-                var size = MediaVideoSupport.ScaledVideoSize(display, options.MaxDimension);
+                var size = MediaVideoSupport.ScaledEvenVideoSize(display, options.MaxDimension);
                 var fps = MediaVideoSupport.OutputFrameRate(facts.FrameRate, options.Fps);
                 var bitRate = MediaVideoSupport.ResolutionBitRate(size, fps, options.Quality, codec);
                 await TranscodeAsync(input, staged, trim, facts, size, bitRate, 128_000, hasAudio, codec, fps, progress, cancel);
@@ -80,8 +80,11 @@ internal static class MediaVideoCompressor
         bool hasAudio, MediaVideoCodec codec, double fps, IProgress<double>? progress, CancellationToken cancel)
     {
         var profile = codec == MediaVideoCodec.Hevc ? MediaEncodingProfile.CreateHevc(VideoEncodingQuality.Auto) : MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Auto);
-        profile.Video.Width = (uint)Math.Max(2, (int)Math.Round(size.Width) & ~1);
-        profile.Video.Height = (uint)Math.Max(2, (int)Math.Round(size.Height) & ~1);
+        // A sideways phone video is stored turned and says so. The transcoder reads that flag and writes the pictures upright (measured: asked
+        // for the stored size, it delivers the shown size, turned the right way), so a turned source is asked for in its stored orientation.
+        var turned = facts.Rotation is 90 or 270;
+        profile.Video.Width = (uint)Math.Max(2, (int)Math.Round(turned ? size.Height : size.Width) & ~1);
+        profile.Video.Height = (uint)Math.Max(2, (int)Math.Round(turned ? size.Width : size.Height) & ~1);
         profile.Video.Bitrate = (uint)Math.Max(1, videoBitRate);
         var rate = Math.Max(1, Math.Round(fps * 1000));
         profile.Video.FrameRate.Numerator = (uint)rate;

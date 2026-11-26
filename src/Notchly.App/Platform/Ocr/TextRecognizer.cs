@@ -77,10 +77,44 @@ public static class TextRecognizer
         return lines;
     }
 
-    private static async Task<OcrResult?> RecognizeAsync(CapturedImage area)
+    /// <summary>The size a whole picture from a file is read at: as it is, scaled down only past the engine's limit, and doubled when it is small.</summary>
+    public static double DocumentScale(int width, int height)
+    {
+        var longest = Math.Max(width, height);
+        if (longest <= 0) return 1;
+        var limit = (double)OcrEngine.MaxImageDimension;
+        if (longest > limit) return limit / longest;
+        return longest <= 800 ? Math.Min(2, limit / longest) : 1;
+    }
+
+    /// <summary>
+    /// Every line of a picture opened from a file with where each starts (fractions of the picture), read at the picture's own size rather
+    /// than the screen-area size, so documents and photographed pages keep their small print. Null when Windows has no recognition language.
+    /// </summary>
+    public static async Task<IReadOnlyList<RecognizedLine>?> ReadDocumentLinesAsync(CapturedImage picture)
+    {
+        if (Engine.Value is null) return null;
+        var scale = DocumentScale(picture.Width, picture.Height);
+        var result = await RecognizeAsync(picture, scale);
+        if (result is null) return [];
+        var width = Math.Max(1, Math.Round(picture.Width * scale));
+        var height = Math.Max(1, Math.Round(picture.Height * scale));
+        var lines = new List<RecognizedLine>();
+        foreach (var line in result.Lines)
+        {
+            var first = line.Words.FirstOrDefault();
+            if (first is null || string.IsNullOrWhiteSpace(line.Text)) continue;
+            lines.Add(new RecognizedLine(line.Text.Trim(), first.BoundingRect.X / width, first.BoundingRect.Y / height));
+        }
+        return lines;
+    }
+
+    private static Task<OcrResult?> RecognizeAsync(CapturedImage area) => RecognizeAsync(area, RecognitionScale(area.Width, area.Height));
+
+    private static async Task<OcrResult?> RecognizeAsync(CapturedImage area, double scale)
     {
         if (Engine.Value is not { } engine) return null;
-        var source = area.Scaled(RecognitionScale(area.Width, area.Height));
+        var source = area.Scaled(scale);
         if (source.Width > OcrEngine.MaxImageDimension || source.Height > OcrEngine.MaxImageDimension) return null;
         var packed = source.Stride == source.Width * 4 && source.Offset == 0 ? source : source.Crop(new RectD(0, 0, source.Width, source.Height));
         using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(packed.Pixels.AsBuffer(), BitmapPixelFormat.Bgra8,

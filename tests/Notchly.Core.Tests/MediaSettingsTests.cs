@@ -90,4 +90,16 @@ public class MediaSettingsTests
         Assert.DoesNotContain(DefaultsKey.MediaImageWatermarkLogoPath, json);
         Assert.Contains(DefaultsKey.MediaImageQuality, json);
     }
+
+    [Fact]
+    public void ASavedProfilesLogoStaysOnThisPc()
+    {
+        var store = Store();
+        var logo = new Notchly.Core.Media.MediaImageWatermark(Notchly.Core.Media.MediaImageWatermarkKind.TextAndLogo, "mine", @"D:\Brand\logo.png");
+        var options = Notchly.Core.Media.MediaImageOptions.Load(store) with { Watermark = logo };
+        Notchly.Core.Media.MediaImageProfile.SaveAll(store, [new Notchly.Core.Media.MediaImageProfile("p1", "Brand", options)]);
+        var json = SettingsBackup.Export(store);
+        Assert.DoesNotContain("logo.png", json);
+        Assert.Contains("Brand", json);
+    }
 }

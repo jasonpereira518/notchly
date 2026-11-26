@@ -15,7 +15,7 @@ internal sealed class SequentialFrames : IDisposable
     public int Height => _reader.Height;
     public TimeSpan Duration => _reader.Duration;
 
-    public static SequentialFrames? Open(string path) => VideoFrameReader.Open(path) is { } reader ? new SequentialFrames(reader) : null;
+    public static SequentialFrames? Open(string path, int rotationDegrees = 0) => VideoFrameReader.Open(path, rotationDegrees) is { } reader ? new SequentialFrames(reader) : null;
 
     /// <summary>The last picture at or before <paramref name="seconds"/> (the first one when asked before it); null for an unreadable file.</summary>
     public VideoFrame? FrameAt(double seconds)

@@ -27,11 +27,12 @@ internal sealed unsafe class VideoFrameReader : IDisposable
 
     private static readonly Guid DisplayApertureKey = new("d7388766-18fe-48c6-a177-ee894867c8c4");
     private IntPtr _reader;
-    private int _stride, _codedWidth, _codedHeight, _cropX, _cropY;
+    private int _stride, _codedWidth, _codedHeight, _cropX, _cropY, _visibleWidth, _visibleHeight;
 
-    private VideoFrameReader(IntPtr reader, int codedWidth, int codedHeight, int stride, TimeSpan duration, (int X, int Y, int Width, int Height) visible)
+    private VideoFrameReader(IntPtr reader, int codedWidth, int codedHeight, int stride, TimeSpan duration, (int X, int Y, int Width, int Height) visible, int rotation)
     {
         _reader = reader;
+        Rotation = rotation;
         _codedWidth = codedWidth;
         _codedHeight = codedHeight;
         _stride = stride;
@@ -44,8 +45,8 @@ internal sealed unsafe class VideoFrameReader : IDisposable
     {
         _cropX = visible.X;
         _cropY = visible.Y;
-        Width = visible.Width;
-        Height = visible.Height;
+        _visibleWidth = visible.Width;
+        _visibleHeight = visible.Height;
     }
 
     private static (int X, int Y, int Width, int Height) Aperture(IntPtr type, int codedWidth, int codedHeight)
@@ -65,9 +66,16 @@ internal sealed unsafe class VideoFrameReader : IDisposable
         return (0, 0, codedWidth, codedHeight);
     }
 
-    public int Width { get; private set; }
-    public int Height { get; private set; }
+    /// <summary>The width of the pictures handed out (after any rotation).</summary>
+    public int Width => Rotation is 90 or 270 ? _visibleHeight : _visibleWidth;
+
+    /// <summary>The height of the pictures handed out (after any rotation).</summary>
+    public int Height => Rotation is 90 or 270 ? _visibleWidth : _visibleHeight;
+
     public TimeSpan Duration { get; }
+
+    /// <summary>Degrees clockwise (0, 90, 180, 270) the decoded pictures are turned before they are handed out; phones record sideways and say so in the file.</summary>
+    public int Rotation { get; }
 
     [DllImport("mfplat.dll")] private static extern int MFStartup(uint version, uint flags);
     [DllImport("mfplat.dll")] private static extern int MFCreateAttributes(out IntPtr attributes, uint size);
@@ -96,8 +104,8 @@ internal sealed unsafe class VideoFrameReader : IDisposable
         }
     }
 
-    /// <summary>Opens the first video stream of <paramref name="path"/>; null when Windows cannot decode it.</summary>
-    public static VideoFrameReader? Open(string path)
+    /// <summary>Opens the first video stream of <paramref name="path"/>; null when Windows cannot decode it. <paramref name="rotationDegrees"/> turns every picture clockwise (the file's own orientation).</summary>
+    public static VideoFrameReader? Open(string path, int rotationDegrees = 0)
     {
         if (!Startup() || !File.Exists(path)) return null;
         IntPtr attributes = IntPtr.Zero, reader = IntPtr.Zero, wanted = IntPtr.Zero, current = IntPtr.Zero;
@@ -135,7 +143,7 @@ internal sealed unsafe class VideoFrameReader : IDisposable
             if (((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, PropVariant*, int>)Slot(reader, 12))(reader, MediaSource, &durationKey, &variant) >= 0 && variant.Type == 21)
                 duration = TimeSpan.FromTicks((long)variant.Unsigned);
 
-            var result = new VideoFrameReader(reader, width, height, signedStride, duration, Aperture(current, width, height));
+            var result = new VideoFrameReader(reader, width, height, signedStride, duration, Aperture(current, width, height), ((rotationDegrees % 360) + 360) % 360 is var turn && turn % 90 == 0 ? turn : 0);
             reader = IntPtr.Zero;
             return result;
         }
@@ -222,17 +230,18 @@ internal sealed unsafe class VideoFrameReader : IDisposable
                 var codedRow = _codedWidth * 4;
                 var rowStep = Math.Abs(_stride) < codedRow ? codedRow : Math.Abs(_stride);
                 if (length < (uint)(rowStep * (_codedHeight - 1) + codedRow)) return null;
-                var rowBytes = Width * 4;
-                var pixels = reuse is not null && reuse.Length == rowBytes * Height ? reuse : new byte[rowBytes * Height];
+                var rowBytes = _visibleWidth * 4;
+                var visibleHeight = _visibleHeight;
+                var pixels = Rotation == 0 && reuse is not null && reuse.Length == rowBytes * visibleHeight ? reuse : new byte[rowBytes * visibleHeight];
                 // The converter's RGB32 is a bottom-up DIB whatever sign the stride attribute carries (measured on this PC: it reads positive).
                 const bool bottomUp = true;
                 fixed (byte* destination = pixels)
                 {
-                    for (var row = 0; row < Height; row++)
+                    for (var row = 0; row < visibleHeight; row++)
                     {
                         var codedRowIndex = _cropY + row;
                         // The picture fills the first rows of the buffer, bottom row first; macroblock padding (368 rows for 360) follows it.
-                        var sourceRow = bottomUp ? _cropY + Height - 1 - row : codedRowIndex;
+                        var sourceRow = bottomUp ? _cropY + visibleHeight - 1 - row : codedRowIndex;
                         var source = data + (long)sourceRow * rowStep + _cropX * 4;
                         var target = destination + (long)row * rowBytes;
                         Buffer.MemoryCopy(source, target, rowBytes, rowBytes);
@@ -240,11 +249,42 @@ internal sealed unsafe class VideoFrameReader : IDisposable
                         for (var x = 3; x < rowBytes; x += 4) target[x] = 255;
                     }
                 }
-                return new VideoFrame(pixels, Width, Height, TimeSpan.FromTicks(stamp));
+                return Rotation == 0
+                    ? new VideoFrame(pixels, _visibleWidth, visibleHeight, TimeSpan.FromTicks(stamp))
+                    : new VideoFrame(Turned(pixels, _visibleWidth, visibleHeight, Rotation, reuse), Width, Height, TimeSpan.FromTicks(stamp));
             }
             finally { ((delegate* unmanaged[Stdcall]<IntPtr, int>)Slot(buffer, 4))(buffer); }
         }
         finally { Marshal.Release(buffer); }
+    }
+
+    /// <summary>The pixels turned clockwise by 90, 180 or 270 degrees (<paramref name="reuse"/> is filled when it is the right size).</summary>
+    internal static byte[] Turned(byte[] source, int width, int height, int degrees, byte[]? reuse = null)
+    {
+        var target = reuse is not null && reuse.Length == source.Length ? reuse : new byte[source.Length];
+        var src = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(source.AsSpan());
+        var dst = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(target.AsSpan());
+        switch (degrees)
+        {
+            case 90:
+                // (x, y) goes to (height - 1 - y, x) in a picture height wide and width high.
+                for (var y = 0; y < height; y++)
+                    for (var x = 0; x < width; x++)
+                        dst[x * height + (height - 1 - y)] = src[y * width + x];
+                break;
+            case 180:
+                for (var i = 0; i < src.Length; i++) dst[src.Length - 1 - i] = src[i];
+                break;
+            case 270:
+                for (var y = 0; y < height; y++)
+                    for (var x = 0; x < width; x++)
+                        dst[(width - 1 - x) * height + y] = src[y * width + x];
+                break;
+            default:
+                source.CopyTo(target, 0);
+                break;
+        }
+        return target;
     }
 
     public void Dispose()

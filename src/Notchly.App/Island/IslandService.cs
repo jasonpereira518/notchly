@@ -158,6 +158,13 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     /// <summary>Where a scrub let go, shown until the player reports its new position.</summary>
     private (double Position, DateTimeOffset At)? _seekHold;
     private NotchModule _page = NotchModule.Controls;
+
+    /// <summary>
+    /// Set by the app: opens the media tools with dropped pictures or a video and hands back what they write (Files adds it to the shelf).
+    /// Null while Media tools is not installed, which hides the Files page's second drop area.
+    /// </summary>
+    public Func<IReadOnlyList<string>, Action<IReadOnlyList<string>>, bool>? MediaDrop { get; set; }
+
     private Notice? _notice;
     private NotchHoverState _hoverState;
     private ClosedContent _shown = ClosedContent.Bare;
@@ -290,6 +297,7 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         window.Surface.AllowDrop = true;
         window.Surface.DragEnter += OnDragOver;
         window.Surface.DragOver += OnDragOver;
+        window.Surface.DragLeave += OnDragLeave;
         window.Surface.Drop += OnDrop;
         _lyrics.Changed += RenderLyrics;
         _ = _media.StartAsync();
@@ -2208,9 +2216,36 @@ public sealed class IslandService : IFeatureService, IMascotIsland
 
     private bool RevealEnabled => FilesAvailable && _settings.GetBool(DefaultsKey.NotchDragReveal) && !_hiddenInFullscreen;
 
+    /// <summary>The files of a drag when the media drop area applies: Files is showing, Media tools is installed and the files fit its tools.</summary>
+    private IReadOnlyList<string>? MediaDropFiles(IDataObject data) =>
+        MediaDrop is not null && _settings.IsAvailable(AppFeature.MediaTools) && _expanded && _page == NotchModule.Files && data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0
+        && Notchly.Core.Media.MediaFileTools.OptimizationTool(paths) is not null ? paths : null;
+
+    /// <summary>Whether the pointer of a drag is over the media drop area (the right part of the Files strip).</summary>
+    private bool OverMediaDrop(DragEventArgs e) =>
+        _window is { } window && window.FilesMediaDrop.Visibility == Visibility.Visible && e.GetPosition(window.FilesMediaDrop) is var p
+        && p.X >= 0 && p.Y >= 0 && p.X <= window.FilesMediaDrop.ActualWidth && p.Y <= window.FilesMediaDrop.ActualHeight;
+
+    private void UpdateMediaDrop(DragEventArgs e)
+    {
+        if (_window is not { } window) return;
+        var show = MediaDropFiles(e.Data) is not null;
+        window.FilesMediaDrop.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        var over = OverMediaDrop(e);
+        window.FilesMediaDrop.Background = new SolidColorBrush(over ? Color.FromArgb(0xE6, 0x2A, 0x5D, 0xD8) : Color.FromArgb(0xCC, 0x20, 0x20, 0x24));
+    }
+
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        if (_window is { } window) window.FilesMediaDrop.Visibility = Visibility.Collapsed;
+    }
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
+        UpdateMediaDrop(e);
         e.Handled = true;
+        if (MediaDropFiles(e.Data) is not null && OverMediaDrop(e)) { e.Effects = DragDropEffects.Copy; return; }
         if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable || !_shelf.CanAccept(e.Data))
         {
             e.Effects = DragDropEffects.None;
@@ -2226,6 +2261,14 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     private void OnDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
+        if (MediaDropFiles(e.Data) is { } media && OverMediaDrop(e) && MediaDrop is { } open)
+        {
+            if (_window is { } window) window.FilesMediaDrop.Visibility = Visibility.Collapsed;
+            // Whatever the tools write lands on the shelf, as upstream's media drop does.
+            open(media, produced => _shelf?.AddFiles(produced));
+            return;
+        }
+        if (_window is { } hidden) hidden.FilesMediaDrop.Visibility = Visibility.Collapsed;
         if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable) return;
         var added = _shelf.AddDrop(e.Data);
         _dragPlaceholder = false;

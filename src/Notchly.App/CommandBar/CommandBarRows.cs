@@ -67,6 +67,16 @@ internal sealed partial class CommandBarRows(CommandBarService host)
             var recording = Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.IsActive == true;
             rows.Add(ForFeature(AppFeature.ScreenRecorder, "action.screenRecorder", recording ? "Stop recording" : "Record the screen", _ => Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle(), "screen video capture record gif"));
         }
+        if (Installed(AppFeature.MediaTools))
+        {
+            void Media(string id, string title, Notchly.Core.Media.MediaTool? tool, string keywords) =>
+                rows.Add(ForFeature(AppFeature.MediaTools, id, title, _ => Service<Notchly.App.MediaTools.MediaToolsService>(AppFeature.MediaTools)?.Open(tool), keywords));
+            Media("action.media", "Media tools", null, "video gif image convert compress resize ocr");
+            Media("action.mediaVideo", "Compress a video", Notchly.Core.Media.MediaTool.VideoCompressor, "shrink mp4 smaller size");
+            Media("action.mediaGif", "Make a GIF", Notchly.Core.Media.MediaTool.GifMaker, "animated clip");
+            Media("action.mediaImages", "Convert or resize pictures", Notchly.Core.Media.MediaTool.ImageCompressor, "jpeg png heic pdf watermark batch");
+            Media("action.mediaText", "Extract text from a picture", Notchly.Core.Media.MediaTool.TextExtractor, "ocr read");
+        }
         if (Installed(AppFeature.ScreenOCR))
             rows.Add(ForFeature(AppFeature.ScreenOCR, "action.screenOCR", "Copy text from screen", _ => Service<ScreenTextService>(AppFeature.ScreenOCR)?.Capture(), "ocr qr scan recognize"));
         if (Installed(AppFeature.Scratchpad))

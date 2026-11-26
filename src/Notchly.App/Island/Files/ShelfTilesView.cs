@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Notchly.App.Platform.Shell;
+using Notchly.Core.Features;
 using Notchly.Core.Settings;
 using Notchly.Core.Shelf;
 
@@ -246,6 +247,8 @@ public sealed class ShelfTilesView(ShelfService shelf, SettingsStore settings, F
         }, leaves.Any(l => l.Kind is ShelfKind.File or ShelfKind.Link));
         Item("Open with…", () => ShellActions.OpenWith(files[0]), files.Count == 1);
         Item("Share", () => Share(targets));
+        if (Application.Current is App app && app.Settings.IsAvailable(Notchly.Core.Features.AppFeature.MediaTools) && Notchly.Core.Media.MediaFileTools.OptimizationTool(files) is not null)
+            Item("Compress or convert…", () => app.Features.Get<MediaTools.MediaToolsService>(Notchly.Core.Features.AppFeature.MediaTools)?.Open(null, files, produced => _shelf.AddFiles(produced)));
         Item("Show in Explorer", () => ShellActions.Reveal(files[0]), files.Count > 0);
         menu.Items.Add(new Separator());
         Item("Remove", () => _shelf.Remove(targets.Select(t => t.Id).ToList()));

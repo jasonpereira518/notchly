@@ -77,6 +77,9 @@ internal sealed partial class MediaWorkspaceWindow : FluentWindow
         window.Accept(tool, files);
     }
 
+    /// <summary>Closes the workspace if it is open (the feature was removed).</summary>
+    public static void CloseOpen() => _current?.Close();
+
     private MediaWorkspaceWindow(App app, Action<IReadOnlyList<string>>? produced)
     {
         _app = app;

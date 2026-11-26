@@ -263,6 +263,7 @@ internal sealed class QuickLauncherView
             case QuickLauncherItem.Toggles: stack.Children.Add(Toggles()); break;
             case QuickLauncherItem.WindowLayout: stack.Children.Add(Layouts()); break;
             case QuickLauncherItem.UrlCleaner: stack.Children.Add(UrlCleaner()); break;
+            case QuickLauncherItem.Media: stack.Children.Add(MediaTools()); break;
         }
         return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 470, Content = stack };
     }
@@ -319,6 +320,24 @@ internal sealed class QuickLauncherView
             grid.Children.Add(tile);
         }
         return grid;
+    }
+
+    private UIElement MediaTools()
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = "Compress a video, make a GIF, convert pictures or read the text in one. Opens the media window.", Foreground = Soft, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var (tool, label) in new[] { (Notchly.Core.Media.MediaTool.VideoCompressor, "Compress a video"), (Notchly.Core.Media.MediaTool.GifMaker, "Make a GIF"), (Notchly.Core.Media.MediaTool.ImageCompressor, "Convert pictures"), (Notchly.Core.Media.MediaTool.TextExtractor, "Read text from a picture") })
+        {
+            var button = new Button { Content = label, Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Stretch };
+            var chosen = tool;
+            button.Click += (_, _) =>
+            {
+                _service.Hide();
+                _service.App.Features.Get<Notchly.App.MediaTools.MediaToolsService>(AppFeature.MediaTools)?.Open(chosen);
+            };
+            stack.Children.Add(button);
+        }
+        return stack;
     }
 
     private UIElement UrlCleaner()

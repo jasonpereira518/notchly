@@ -39,6 +39,8 @@ public static class SettingsBackup
         DefaultsKey.ScreenshotLastRegion, DefaultsKey.ScreenshotFileNumberNext, DefaultsKey.ScreenshotSaveFolder,
         // The recorder's folder and microphone name things on this machine.
         DefaultsKey.RecorderSaveFolder, DefaultsKey.RecorderMicrophoneDevice,
+        // A watermark logo is a file on this machine.
+        DefaultsKey.MediaImageWatermarkLogoPath,
     };
 
     public static string Export(SettingsStore store)

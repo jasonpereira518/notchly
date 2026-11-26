@@ -36,6 +36,8 @@ public static class SettingsBackup
         DefaultsKey.CommandBarFileScopes, DefaultsKey.CommandBarPositionOffset, DefaultsKey.CommandBarUsage, DefaultsKey.CommandBarQueryHabits, DefaultsKey.CommandBarQueryHabitKey,
         // Where the last screenshot area was, and the running file number, belong to this machine's displays and folders.
         DefaultsKey.ScreenshotLastRegion, DefaultsKey.ScreenshotFileNumberNext, DefaultsKey.ScreenshotSaveFolder,
+        // The recorder's folder and microphone name things on this machine.
+        DefaultsKey.RecorderSaveFolder, DefaultsKey.RecorderMicrophoneDevice,
     };
 
     public static string Export(SettingsStore store)

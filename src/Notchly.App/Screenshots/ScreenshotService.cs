@@ -105,9 +105,11 @@ internal sealed class ScreenshotService : IFeatureService
         if (_scrolling is { IsRunning: true } running) { running.Finish(); return; }
         if (_overlay is not null) { _overlay.Cancel(); return; }
         if (_countdown.Cancel()) { _tick.Stop(); _hud?.Close(); _hud = null; return; }
+        var recorder = _app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder);
+        // A running recording keeps the chooser shut, because picking Record from it would stop the take.
+        if (recorder is { IsActive: true } && !tool.OpensDuringRecording(fromShortcut, key => _settings.IsSaved(key) ? _settings.GetBool(key) : null)) return;
         _preview?.Close();
-        var available = ScreenCaptureTools.Available(f => _settings.IsAvailable(f))
-            .Where(t => t != ScreenCaptureTool.Recording).ToList();
+        var available = ScreenCaptureTools.Available(f => _settings.IsAvailable(f)).ToList();
         if (!available.Contains(tool)) tool = available.FirstOrDefault(ScreenCaptureTool.Screenshot);
         var shows = tool.ShowsCaptureMenu(fromShortcut, key => _settings.IsSaved(key) ? _settings.GetBool(key) : null);
         var delay = ScreenshotSupport.SanitizedDelay(_settings.GetInt(DefaultsKey.ScreenshotDelay));
@@ -126,6 +128,7 @@ internal sealed class ScreenshotService : IFeatureService
             SteppedZoom = _settings.GetBool(DefaultsKey.ScreenshotLoupeSteppedZoomByDefault),
             IncludeOwnWindows = !_settings.GetBool(DefaultsKey.ScreenshotHideOwnWindows),
             Regions = _regions,
+            Audio = available.Contains(ScreenCaptureTool.Recording) ? recorder?.Audio() : null,
         };
         var overlay = new ScreenshotOverlay(options);
         ScreenshotPick? pick = null;
@@ -171,6 +174,7 @@ internal sealed class ScreenshotService : IFeatureService
 
     private void Begin(ScreenshotPick pick, int delay)
     {
+        if (pick.Tool == ScreenCaptureTool.Recording) { _app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Begin(pick); return; }
         if (pick.Tool == ScreenCaptureTool.Scrolling) { StartScrolling(pick, delay); return; }
         if (delay > 0)
         {

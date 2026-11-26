@@ -48,6 +48,7 @@ internal sealed class ScreenVideoRecorder : IDisposable
     private bool _started, _paused, _stopped, _endSent, _disposed;
     private TimeSpan _start, _pausedTotal, _pauseBegan, _stopAt, _lastEmitted = TimeSpan.MinValue;
     private GpuTexture? _last;
+    private readonly List<(TimeSpan Begin, TimeSpan End)> _pauses = [];
 
     public ScreenVideoRecorder(VideoRecordingOptions options)
     {
@@ -76,6 +77,30 @@ internal sealed class ScreenVideoRecorder : IDisposable
 
     /// <summary>The encoder or capture failed. The file holds what was written before.</summary>
     public event Action<Exception>? Failed;
+
+    /// <summary>The host clock (QPC) in seconds, the one audio buffers and the pointer sampler are stamped with.</summary>
+    public static double HostSeconds() => Now().TotalSeconds;
+
+    /// <summary>
+    /// Where a moment of the host clock falls on the recording's own time line: null before the first frame and inside a pause
+    /// (what was heard or done then is dropped).
+    /// </summary>
+    public double? RecordingTimeAt(double hostSeconds)
+    {
+        var moment = TimeSpan.FromSeconds(hostSeconds);
+        lock (_gate)
+        {
+            if (!_started || moment < _start) return null;
+            var paused = TimeSpan.Zero;
+            foreach (var (begin, end) in _pauses)
+            {
+                if (moment >= begin && moment < end) return null;
+                if (moment >= end) paused += end - begin;
+            }
+            if (_paused && moment >= _pauseBegan) return null;
+            return (moment - _start - paused).TotalSeconds;
+        }
+    }
 
     private static TimeSpan Now() => TimeSpan.FromSeconds(Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
 
@@ -273,7 +298,9 @@ internal sealed class ScreenVideoRecorder : IDisposable
         {
             if (!_paused) return;
             _paused = false;
-            _pausedTotal += Now() - _pauseBegan;
+            var resumed = Now();
+            _pausedTotal += resumed - _pauseBegan;
+            _pauses.Add((_pauseBegan, resumed));
         }
     }
 

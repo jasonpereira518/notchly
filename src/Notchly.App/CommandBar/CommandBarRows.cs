@@ -62,6 +62,11 @@ internal sealed partial class CommandBarRows(CommandBarService host)
             rows.Add(ForFeature(AppFeature.Screenshot, "action.screenshotEditLast", "Edit the last screenshot", _ => Service<Screenshots.ScreenshotService>(AppFeature.Screenshot)?.EditLast(), "annotate markup"));
             rows.Add(ForFeature(AppFeature.Screenshot, "action.screenshotHistory", "Recent screenshots", _ => Service<Screenshots.ScreenshotService>(AppFeature.Screenshot)?.ShowHistory(), "captures history"));
         }
+        if (Installed(AppFeature.ScreenRecorder))
+        {
+            var recording = Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.IsActive == true;
+            rows.Add(ForFeature(AppFeature.ScreenRecorder, "action.screenRecorder", recording ? "Stop recording" : "Record the screen", _ => Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle(), "screen video capture record gif"));
+        }
         if (Installed(AppFeature.ScreenOCR))
             rows.Add(ForFeature(AppFeature.ScreenOCR, "action.screenOCR", "Copy text from screen", _ => Service<ScreenTextService>(AppFeature.ScreenOCR)?.Capture(), "ocr qr scan recognize"));
         if (Installed(AppFeature.Scratchpad))

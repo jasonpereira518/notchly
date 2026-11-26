@@ -4,7 +4,7 @@ A Windows 11 port of [vorssaint-utils](https://github.com/vorssaint/vorssaint-ut
 toolkit, built for an HP OMEN 16 with no physical notch. It starts with the **Dynamic Island**: a notch drawn under the
 webcam at the top centre of the screen, with music, volume/brightness/battery notices and timers.
 
-Status: milestones M0–M10a (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; and screenshots). See
+Status: milestones M0–M10b (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; screenshots; and the screen recorder). See
 [docs/PARITY.md](docs/PARITY.md) for every upstream feature and where it stands, and [docs/ROADMAP.md](docs/ROADMAP.md)
 for the porting plan.
 
@@ -138,6 +138,13 @@ for the porting plan.
     box, oval, line, pen, marker, text, counters, stickers, blur (pixelate, soft or erase, optionally only on text), redact, spotlight,
     crop, canvas expansion and pictures, selectable text from the capture, a backdrop and a watermark, undo, and save names with
     patterns (`%year %mo %d %#`). The island has a **Captures** page. No upload links, and no HEIC.
+  - **Screen recorder** (M10b, in Settings → Tools; the shortcut starts off): **Ctrl+Alt+Win+5** opens the chooser on its Record tab
+    (drag an area, click a window, or press Enter for the whole screen; switches for the computer's sound and the microphone sit under
+    the tabs) and stops a recording that is running. A small pill shows the time with pause and stop. The picture comes from Windows
+    screen capture into an H.264 file, with each sound in a file of its own, so the editor can change them later. The editor opens when you
+    stop: trim, cut out stretches, speed, zoom that leans in on clicks and typing, a smoothed pointer with a click ring, captions,
+    pictures, blurs to hide a part, a backdrop and shape, saved looks, then save or copy as MP4 or GIF. It never installs a hook: the
+    pointer and key times are read while recording, and no key is stored. No share links, and no HEVC (that comes with the media tools).
   - Live activities in the closed island: music (cover + bars), timer countdown, a watched area, downloads, event countdown, working agents.
   - Notices: volume (optionally owns the volume keys — no Windows flyout), brightness, mic mute, charger and low
     battery, track changes.

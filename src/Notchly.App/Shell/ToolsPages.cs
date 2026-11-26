@@ -53,6 +53,7 @@ internal sealed partial class SettingsPages
         AddCommandBarSection(page);
         AddRadialSection(page);
         AddScreenshotSection(page);
+        AddRecorderSection(page);
         AddScreenToolSections(page);
         return page;
     }

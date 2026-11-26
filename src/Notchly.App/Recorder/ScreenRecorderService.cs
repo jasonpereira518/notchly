@@ -55,6 +55,7 @@ internal sealed class ScreenRecorderService : IFeatureService
         });
         _tick.Tick += (_, _) => { _countdown.Tick(); if (!_countdown.IsActive) { _tick.Stop(); CloseHud(); } };
         _watch.Tick += (_, _) => Watch();
+        _ = Task.Run(() => SweepTakes());
     }
 
     /// <summary>A recording is counting down, starting, running or being finished: the chooser keeps out of its way.</summary>
@@ -357,6 +358,39 @@ internal sealed class ScreenRecorderService : IFeatureService
             Log.Warning(e, "The recording could not be saved directly");
             _dispatcher.Invoke(() => RecorderEditorWindow.OpenTake(_app, take));
         }
+    }
+
+    // MARK: Leftovers
+
+    /// <summary>
+    /// Deletes takes nobody is editing any more (a crash, a power cut, an editor that could not delete): a finished one after a day, one
+    /// that never got its picture after an hour. Also the temporary copies made for the clipboard. Returns how many takes went.
+    /// </summary>
+    public static int SweepTakes()
+    {
+        var removed = 0;
+        try
+        {
+            var root = TakeRoot();
+            if (!Directory.Exists(root)) return 0;
+            var owned = RecorderEditorWindow.OpenFolders().Select(f => RecorderTakeRules.TakeId(Path.GetFileName(f.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)))).OfType<Guid>().ToHashSet();
+            var facts = new List<RecorderTakeFacts>();
+            foreach (var folder in Directory.EnumerateDirectories(root))
+            {
+                if (RecorderTakeRules.TakeId(Path.GetFileName(folder)) is not { } id) continue;
+                var video = new RecorderTakeFiles(folder).Video;
+                facts.Add(new RecorderTakeFacts(id, File.Exists(video) ? File.GetLastWriteTime(video) : null, Directory.GetCreationTime(folder)));
+            }
+            foreach (var id in RecorderTakeRules.OrphanTakeIds(facts, DateTime.Now, owned))
+            {
+                try { Directory.Delete(Path.Combine(root, RecorderTakeRules.FolderName(id)), true); removed++; } catch (IOException) { }
+            }
+            if (Directory.Exists(RecorderStore.CopiesFolder))
+                foreach (var file in Directory.EnumerateFiles(RecorderStore.CopiesFolder).Where(f => DateTime.Now - File.GetLastWriteTime(f) > TimeSpan.FromHours(24)))
+                    try { File.Delete(file); } catch (IOException) { }
+        }
+        catch (Exception e) { Log.Debug(e, "Recorder: leftover takes could not be swept"); }
+        return removed;
     }
 
     // MARK: Helpers

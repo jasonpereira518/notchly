@@ -89,9 +89,14 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(wallpaper);
         var screenshot = Item("Take a screenshot", () => app.Features.Get<Screenshots.ScreenshotService>(AppFeature.Screenshot)?.CaptureArea());
         menu.Items.Add(screenshot);
+        var recorder = Item("Record the screen", () => app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle());
+        menu.Items.Add(recorder);
         menu.Opened += (_, _) =>
         {
             screenshot.Visibility = app.Features.Get<Screenshots.ScreenshotService>(AppFeature.Screenshot) is null ? Visibility.Collapsed : Visibility.Visible;
+            var recording = app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder);
+            recorder.Visibility = recording is null ? Visibility.Collapsed : Visibility.Visible;
+            recorder.Header = recording?.IsActive == true ? "Stop recording" : "Record the screen";
             scratchpad.Visibility = app.Features.Get<Tools.ScratchpadService>(AppFeature.Scratchpad) is null ? Visibility.Collapsed : Visibility.Visible;
             wallpaper.Visibility = app.Features.Get<Tools.WallpaperService>(AppFeature.Wallpaper) is null ? Visibility.Collapsed : Visibility.Visible;
             cleaning.Visibility = app.Features.Get<Tools.CleaningModeService>(AppFeature.CleaningMode) is null ? Visibility.Collapsed : Visibility.Visible;

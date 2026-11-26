@@ -92,6 +92,9 @@ internal sealed class RecorderEditorWindow : FluentWindow
         Loaded += (_, _) => { Render(force: true); UpdateChrome(); };
     }
 
+    /// <summary>The take folders open editors are working on (never swept).</summary>
+    public static IReadOnlyList<string> OpenFolders() => Open.Select(w => w._session.Take.Folder).ToList();
+
     /// <summary>Opens the editor for a take; an open one for the same take is brought forward.</summary>
     public static void OpenTake(App app, RecordingTake take)
     {

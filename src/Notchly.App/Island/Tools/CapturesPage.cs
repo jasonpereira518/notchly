@@ -82,24 +82,45 @@ internal sealed class CapturesPage : IDisposable
         }
         Tile("Area", "", AppFeature.Screenshot, () => Service<ScreenshotService>(AppFeature.Screenshot)?.CaptureArea());
         Tile("Scrolling", "", AppFeature.Screenshot, () => Service<ScreenshotService>(AppFeature.Screenshot)?.CaptureArea(false, ScreenCaptureTool.Scrolling));
+        Tile("Record", "", AppFeature.ScreenRecorder, () => Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle());
         Tile("Copy text", "", AppFeature.ScreenOCR, () => Service<ScreenTextService>(AppFeature.ScreenOCR)?.Capture());
         Tile("Color", "", AppFeature.ColorPicker, () => Service<ColorPickerService>(AppFeature.ColorPicker)?.Pick());
 
         _recent.Children.Clear();
         var service = Service<ScreenshotService>(AppFeature.Screenshot);
-        var entries = _settings.IsAvailable(AppFeature.Screenshot) ? _history().Entries().Where(e => e.Kind == RecentCaptureKind.Screenshot).Take(6).ToList() : [];
+        var shots = _settings.IsAvailable(AppFeature.Screenshot);
+        var videos = _settings.IsAvailable(AppFeature.ScreenRecorder);
+        var entries = _history().Entries().Where(e => e.Kind == RecentCaptureKind.Screenshot ? shots : videos).Take(6).ToList();
         if (entries.Count == 0)
         {
-            _recent.Children.Add(new TextBlock { Text = "No screenshots yet", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(0x80, 255, 255, 255)), Margin = new Thickness(2, 4, 0, 0) });
+            _recent.Children.Add(new TextBlock { Text = "Nothing captured yet", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(0x80, 255, 255, 255)), Margin = new Thickness(2, 4, 0, 0) });
             return;
         }
         foreach (var entry in entries)
         {
             var picture = new Image { Width = 78, Height = 50, Stretch = Stretch.UniformToFill };
             if (_history().ThumbnailPathOf(entry) is { } thumb && ImageCodec.DecodeFile(thumb) is { } image) picture.Source = ImageCodec.ToBitmap(image);
-            var frame = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, Child = picture, ToolTip = entry.CreatedAt.LocalDateTime.ToString("g") };
+            var isVideo = entry.Kind == RecentCaptureKind.Recording;
+            UIElement content = picture;
+            if (isVideo)
+            {
+                var grid = new Grid { Children = { picture } };
+                grid.Children.Add(new Border
+                {
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 3, 3), Padding = new Thickness(4, 1, 4, 1),
+                    CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)),
+                    Child = new TextBlock { Text = "▶", FontSize = 8, Foreground = Brushes.White },
+                });
+                content = grid;
+            }
+            var frame = new Border { CornerRadius = new CornerRadius(7), ClipToBounds = true, Margin = new Thickness(0, 0, 6, 6), Cursor = Cursors.Hand, Child = content, ToolTip = entry.CreatedAt.LocalDateTime.ToString("g") };
             frame.MouseLeftButtonUp += (_, _) =>
             {
+                if (isVideo)
+                {
+                    if (entry.RecordingPath is { } video && System.IO.File.Exists(video)) { _collapse(); Notchly.App.Platform.Shell.ShellActions.Open(video); }
+                    return;
+                }
                 if (_history().PathOf(entry) is not { } path || ImageCodec.DecodeFile(path) is not { } full) return;
                 _collapse();
                 service?.OpenEditor(full, entry.Scale ?? 1);

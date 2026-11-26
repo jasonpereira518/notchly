@@ -24,12 +24,6 @@ using Serilog;
 
 namespace Notchly.App.Recorder;
 
-/// <summary>What a stopped recording left: the take folder, how long it ran and why it stopped.</summary>
-internal sealed record RecordingTake(string Folder, TimeSpan Duration, int Width, int Height, bool StoppedForDisk, bool HasSystemAudio, bool HasMicrophone, double DisplayScale)
-{
-    public RecorderTakeFiles Files => new(Folder);
-}
-
 internal sealed class ScreenRecorderService : IFeatureService
 {
     private enum Phase { Idle, Countdown, Starting, Recording, Finishing }

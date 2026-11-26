@@ -25,16 +25,44 @@ internal sealed unsafe class VideoFrameReader : IDisposable
     private static bool _started;
     private static readonly object StartGate = new();
 
+    private static readonly Guid DisplayApertureKey = new("d7388766-18fe-48c6-a177-ee894867c8c4");
     private IntPtr _reader;
-    private int _stride;
+    private int _stride, _codedWidth, _codedHeight, _cropX, _cropY;
 
-    private VideoFrameReader(IntPtr reader, int width, int height, int stride, TimeSpan duration)
+    private VideoFrameReader(IntPtr reader, int codedWidth, int codedHeight, int stride, TimeSpan duration, (int X, int Y, int Width, int Height) visible)
     {
         _reader = reader;
-        Width = width;
-        Height = height;
+        _codedWidth = codedWidth;
+        _codedHeight = codedHeight;
         _stride = stride;
         Duration = duration;
+        Apply(visible);
+    }
+
+    /// <summary>Encoders pad to whole macroblocks (a 360 high picture is coded 368 high) and say which part is real: only that part is shown.</summary>
+    private void Apply((int X, int Y, int Width, int Height) visible)
+    {
+        _cropX = visible.X;
+        _cropY = visible.Y;
+        Width = visible.Width;
+        Height = visible.Height;
+    }
+
+    private static (int X, int Y, int Width, int Height) Aperture(IntPtr type, int codedWidth, int codedHeight)
+    {
+        var key = DisplayApertureKey;
+        uint size;
+        if (((delegate* unmanaged[Stdcall]<IntPtr, Guid*, uint*, int>)Slot(type, 14))(type, &key, &size) >= 0 && size >= 16)
+        {
+            var area = stackalloc byte[(int)size];
+            uint written;
+            if (((delegate* unmanaged[Stdcall]<IntPtr, Guid*, byte*, uint, uint*, int>)Slot(type, 15))(type, &key, area, size, &written) >= 0)
+            {
+                int x = *(short*)(area + 2), y = *(short*)(area + 6), width = *(int*)(area + 8), height = *(int*)(area + 12);
+                if (width > 0 && height > 0 && x >= 0 && y >= 0 && x + width <= codedWidth && y + height <= codedHeight) return (x, y, width, height);
+            }
+        }
+        return (0, 0, codedWidth, codedHeight);
     }
 
     public int Width { get; private set; }
@@ -107,7 +135,7 @@ internal sealed unsafe class VideoFrameReader : IDisposable
             if (((delegate* unmanaged[Stdcall]<IntPtr, uint, Guid*, PropVariant*, int>)Slot(reader, 12))(reader, MediaSource, &durationKey, &variant) >= 0 && variant.Type == 21)
                 duration = TimeSpan.FromTicks((long)variant.Unsigned);
 
-            var result = new VideoFrameReader(reader, width, height, signedStride, duration);
+            var result = new VideoFrameReader(reader, width, height, signedStride, duration, Aperture(current, width, height));
             reader = IntPtr.Zero;
             return result;
         }
@@ -169,8 +197,9 @@ internal sealed unsafe class VideoFrameReader : IDisposable
             var size = FrameSizeKey;
             if (((delegate* unmanaged[Stdcall]<IntPtr, Guid*, ulong*, int>)Slot(current, 8))(current, &size, &packed) >= 0)
             {
-                Width = (int)(packed >> 32);
-                Height = (int)(packed & 0xFFFFFFFF);
+                _codedWidth = (int)(packed >> 32);
+                _codedHeight = (int)(packed & 0xFFFFFFFF);
+                Apply(Aperture(current, _codedWidth, _codedHeight));
             }
             uint stride;
             var strideKey = DefaultStrideKey;
@@ -190,17 +219,19 @@ internal sealed unsafe class VideoFrameReader : IDisposable
             if (((delegate* unmanaged[Stdcall]<IntPtr, byte**, uint*, uint*, int>)Slot(buffer, 3))(buffer, &data, &maximum, &length) < 0) return null;
             try
             {
+                var codedRow = _codedWidth * 4;
+                var rowStep = Math.Abs(_stride) < codedRow ? codedRow : Math.Abs(_stride);
+                if (length < (uint)(rowStep * (_codedHeight - 1) + codedRow)) return null;
                 var rowBytes = Width * 4;
-                var rowStep = Math.Abs(_stride) < rowBytes ? rowBytes : Math.Abs(_stride);
-                if (length < (uint)(rowStep * (Height - 1) + rowBytes)) return null;
                 var pixels = reuse is not null && reuse.Length == rowBytes * Height ? reuse : new byte[rowBytes * Height];
                 var bottomUp = _stride < 0;
                 fixed (byte* destination = pixels)
                 {
                     for (var row = 0; row < Height; row++)
                     {
-                        var sourceRow = bottomUp ? Height - 1 - row : row;
-                        var source = data + (long)sourceRow * rowStep;
+                        var codedRowIndex = _cropY + row;
+                        var sourceRow = bottomUp ? _codedHeight - 1 - codedRowIndex : codedRowIndex;
+                        var source = data + (long)sourceRow * rowStep + _cropX * 4;
                         var target = destination + (long)row * rowBytes;
                         Buffer.MemoryCopy(source, target, rowBytes, rowBytes);
                         // The converter leaves the fourth byte unset.

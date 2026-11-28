@@ -88,7 +88,7 @@ internal static class CleanerScanner
     private static CleanerItem? OfferPath(string path, Func<long, string?, CleanerItem?> offer, CancellationToken cancel)
     {
         var size = FolderMeasure.Size(path, cancel);
-        return size <= 0 ? null : offer(size, FileIdentity.Read(path));
+        return size <= 0 ? null : offer(size, PathIdentity.Read(path));
     }
 
     // MARK: Categories
@@ -104,7 +104,7 @@ internal static class CleanerScanner
                 if (!CleanerSupport.EvaluateLeftover(name, installed).IsOffered) continue;
                 var size = FolderMeasure.Size(folder, cancel);
                 if (size <= 0) continue;
-                if (CleanerOffers.Leftover(folder, name, size, installed, FileIdentity.Read(folder)) is { } item) items.Add(item);
+                if (CleanerOffers.Leftover(folder, name, size, installed, PathIdentity.Read(folder)) is { } item) items.Add(item);
             }
     }
 
@@ -124,7 +124,7 @@ internal static class CleanerScanner
                 .ToList();
             var facts = new StartupItemFacts(entry.Name, [entry.Command], executables, env.StartupOwnerKnown(entry.Name));
             var path = isRegistry ? entry.Location + "\\" + entry.Name : entry.Command;
-            var identity = isRegistry ? entry.Command : FileIdentity.Read(path);
+            var identity = isRegistry ? entry.Command : PathIdentity.Read(path);
             if (CleanerOffers.StartupItem(path, facts, isFile ? Math.Max(1, new FileInfo(path).Length) : 0, installed, identity) is { } item) items.Add(item);
         }
     }
@@ -242,7 +242,7 @@ internal static class CleanerScanner
                 {
                     var info = new FileInfo(path);
                     var item = CleanerOffers.Screenshot(path, info.Length, info.CreationTime, info.LastWriteTime, info.LastAccessTime, env.Now, days,
-                        info.CreationTime.ToString("d"), null, FileIdentity.Read(path));
+                        info.CreationTime.ToString("d"), null, PathIdentity.Read(path));
                     if (item is not null) items.Add(item);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

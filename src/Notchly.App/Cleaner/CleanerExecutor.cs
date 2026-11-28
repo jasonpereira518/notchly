@@ -54,7 +54,7 @@ internal static class CleanerExecutor
         DateTime? created = null;
         try { if (item.Category == CleanerCategory.Screenshots && File.Exists(item.Path)) created = File.GetCreationTime(item.Path); }
         catch (IOException) { }
-        var facts = new CleanerRemovalFacts(env.UserProfile, FileIdentity.Read(item.Path), FolderMeasure.IsLink(item.Path) || FileIdentity.InsideLink(item.Path),
+        var facts = new CleanerRemovalFacts(env.UserProfile, PathIdentity.Read(item.Path), FolderMeasure.IsLink(item.Path) || PathIdentity.InsideLink(item.Path),
             ResolvedPathMatches(item.Path), installed, env.ScreenshotFolders, created);
         if (!CleanerRemovalGuard.MayRemove(item, facts)) return false;
 

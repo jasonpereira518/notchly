@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Notchly.App.Platform.Maintenance;
 
-internal static class FileIdentity
+internal static class PathIdentity
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct ByHandleFileInformation

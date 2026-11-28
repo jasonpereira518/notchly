@@ -230,7 +230,7 @@ internal sealed class UninstallerService : IFeatureService
 
     private static FileStamp? StampOf(string path)
     {
-        var identity = FileIdentity.Read(path);
+        var identity = PathIdentity.Read(path);
         if (identity is null) return null;
         var parts = identity.Split(':');
         return parts.Length == 2 && long.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out var volume) && long.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out var index)

@@ -52,6 +52,8 @@ internal sealed class UninstallerService : IFeatureService
 
     public bool Loading { get; private set; }
 
+    public void Open(InstalledProgram? program = null) => UninstallerWindow.Open(this, program);
+
     /// <summary>A program that was removed elsewhere and whose leftovers can be reviewed; shown as a banner until used or dismissed.</summary>
     public InstalledProgram? PendingOffer { get; private set; }
 
@@ -511,5 +513,6 @@ internal sealed class UninstallerService : IFeatureService
     {
         _watch.Stop();
         _app.Settings.Changed -= OnSettingsChanged;
+        UninstallerWindow.CloseOpen();
     }
 }

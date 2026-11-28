@@ -55,6 +55,7 @@ internal sealed partial class SettingsPages
         AddScreenshotSection(page);
         AddRecorderSection(page);
         AddMediaSection(page);
+        AddAppManagementSections(page);
         AddScreenToolSections(page);
         return page;
     }

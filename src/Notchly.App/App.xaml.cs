@@ -143,6 +143,10 @@ public partial class App : Application
         Features.Bind(AppFeature.Screenshot, () => new Screenshots.ScreenshotService(this));
         Features.Bind(AppFeature.ScreenRecorder, () => new Recorder.ScreenRecorderService(this));
         Features.Bind(AppFeature.MediaTools, () => new MediaTools.MediaToolsService(this));
+        Features.Bind(AppFeature.Cleaner, () => new Cleaner.CleanerService(this));
+        Features.Bind(AppFeature.Uninstaller, () => new Uninstall.UninstallerService(this));
+        Features.Bind(AppFeature.Homebrew, () => new Packages.PackagesService());
+        Features.Bind(AppFeature.AppUpdates, () => new AppUpdates.AppUpdatesService(this));
         Features.Bind(AppFeature.ScreenOCR, () => new Tools.ScreenTextService(Settings, Hotkeys, Dispatcher));
         Features.Bind(AppFeature.RadialMenu, () => new Radial.RadialMenuService(this));
         Features.Bind(AppFeature.QuickLauncher, () => new Launcher.QuickLauncherService(this));

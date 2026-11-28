@@ -215,11 +215,14 @@ public static class FeatureCatalog
             "Ctrl+Alt+Delete cannot be blocked from a program, so it still works while the keyboard is locked.");
         Add(AppFeature.MediaTools, g, "Media tools", "Compress video, convert images, make GIFs.", Glyph.Photo, none, true, WindowsStatus.Ported, "M10",
             "Compress a video to a size or a quality, turn a clip into a GIF, convert and resize pictures in batches (JPEG, PNG, PDF, and HEIC where Windows has it) with watermarks and saved settings, and read the text out of a picture. Uses Windows' own encoders; HEVC and HEIC appear when this PC has the codec extensions.");
-        Add(AppFeature.Cleaner, g, "Cleaner", "Remove caches, logs and leftovers on a schedule.", Glyph.Broom, none, true, P, "M11");
-        Add(AppFeature.Uninstaller, g, "Uninstaller", "Remove apps and review their leftovers.", Glyph.Trash, none, true, P, "M11");
-        Add(AppFeature.Homebrew, g, "Package manager", "Search, install and remove winget packages.", Glyph.Package, none, true, P, "M11",
-            "Homebrew becomes winget on Windows.");
-        Add(AppFeature.AppUpdates, g, "App updates", "Check winget and Store apps for updates in one list.", Glyph.Update, none, true, P, "M11");
+        Add(AppFeature.Cleaner, g, "Cleaner", "Remove caches, logs and leftovers on a schedule.", Glyph.Broom, none, true, WindowsStatus.Ported, "M11",
+            "Finds caches, logs, forgotten leftovers of packaged apps, start-up entries that go nowhere, developer caches, the Recycle Bin, old device backups and old screenshots, shows them for review and cleans what stays ticked, now or on a schedule. Also holds the WhatsApp downloads manager. Places that need administrator rights are left alone.");
+        Add(AppFeature.Uninstaller, g, "Uninstaller", "Remove apps and review their leftovers.", Glyph.Trash, none, true, WindowsStatus.Ported, "M11",
+            "Lists installed programs and Store apps, runs the program's own uninstaller (or winget's), then shows what it left in AppData, ProgramData, the Start menu, the registry and scheduled tasks, ticking only exact matches. Can offer a leftover check after a program is removed elsewhere.");
+        Add(AppFeature.Homebrew, g, "Package manager", "Search, install and remove winget packages.", Glyph.Package, none, true, WindowsStatus.Ported, "M11",
+            "Homebrew becomes winget on Windows: installed packages and updates, search across winget and the Store, install, update and remove with a live card and log.");
+        Add(AppFeature.AppUpdates, g, "App updates", "Check winget and Store apps for updates in one list.", Glyph.Update, none, true, WindowsStatus.Ported, "M11",
+            "One list of programs with a newer version in winget or the Store, with skip-this-version and stop-checking rules, a daily or weekly background check and a notice for new findings.");
         Add(AppFeature.Screenshot, g, "Screenshot", "Capture, annotate, pin and share screenshots.", Glyph.Screenshot, none, true, WindowsStatus.Ported, "M10",
             "Area, window, full screen and scrolling capture with an editor, pin, history and backdrop. Off until you turn its shortcuts on (Ctrl+Alt+Win+4 area, 3 full screen). No upload links and no HEIC.");
         Add(AppFeature.CameraPreview, g, "Camera preview", "Check your camera in a floating mirror or the island.", Glyph.Camera, none, true, WindowsStatus.Ported, "M3",

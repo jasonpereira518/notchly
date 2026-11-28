@@ -52,6 +52,8 @@ internal sealed class AppUpdatesService : IFeatureService
 
     public event Action? Changed;
 
+    public void Open() => AppUpdatesWindow.Open(this, Packages);
+
     private void Raise() => _dispatcher.BeginInvoke(() => Changed?.Invoke());
 
     // MARK: Checking
@@ -211,5 +213,6 @@ internal sealed class AppUpdatesService : IFeatureService
     {
         _timer.Stop();
         _app.Settings.Changed -= OnSettingsChanged;
+        AppUpdatesWindow.CloseOpen();
     }
 }

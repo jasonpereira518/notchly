@@ -397,6 +397,9 @@ internal sealed class RadialMenuService : IFeatureService
             case "scratchpad": Service<ScratchpadService>(AppFeature.Scratchpad)?.Toggle(); break;
             case "cleaningMode": Service<CleaningModeService>(AppFeature.CleaningMode)?.Start(); break;
             case "keepAwake": Service<Energy.KeepAwakeService>(AppFeature.KeepAwake)?.Toggle(); break;
+            case "cleaner": Service<Cleaner.CleanerService>(AppFeature.Cleaner)?.Open(); break;
+            case "uninstaller": Service<Uninstall.UninstallerService>(AppFeature.Uninstaller)?.Open(); break;
+            case "appUpdates": Service<AppUpdates.AppUpdatesService>(AppFeature.AppUpdates)?.Open(); break;
         }
     }
 

@@ -77,6 +77,14 @@ internal sealed partial class CommandBarRows(CommandBarService host)
             Media("action.mediaImages", "Convert or resize pictures", Notchly.Core.Media.MediaTool.ImageCompressor, "jpeg png heic pdf watermark batch");
             Media("action.mediaText", "Extract text from a picture", Notchly.Core.Media.MediaTool.TextExtractor, "ocr read");
         }
+        if (Installed(AppFeature.Cleaner))
+            rows.Add(ForFeature(AppFeature.Cleaner, "action.cleaner", "Clean up this PC", _ => Service<Notchly.App.Cleaner.CleanerService>(AppFeature.Cleaner)?.Open(), "cleaner junk cache temp logs free space"));
+        if (Installed(AppFeature.Uninstaller))
+            rows.Add(ForFeature(AppFeature.Uninstaller, "action.uninstaller", "Uninstall an app", _ => Service<Notchly.App.Uninstall.UninstallerService>(AppFeature.Uninstaller)?.Open(), "remove program leftovers"));
+        if (Installed(AppFeature.Homebrew))
+            rows.Add(ForFeature(AppFeature.Homebrew, "action.packages", "Packages (winget)", _ => Service<Notchly.App.Packages.PackagesService>(AppFeature.Homebrew)?.Open(), "winget install search store apps"));
+        if (Installed(AppFeature.AppUpdates))
+            rows.Add(ForFeature(AppFeature.AppUpdates, "action.appUpdates", "Check for app updates", _ => Service<Notchly.App.AppUpdates.AppUpdatesService>(AppFeature.AppUpdates)?.Open(), "upgrade outdated versions"));
         if (Installed(AppFeature.ScreenOCR))
             rows.Add(ForFeature(AppFeature.ScreenOCR, "action.screenOCR", "Copy text from screen", _ => Service<ScreenTextService>(AppFeature.ScreenOCR)?.Capture(), "ocr qr scan recognize"));
         if (Installed(AppFeature.Scratchpad))

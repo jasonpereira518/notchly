@@ -29,10 +29,16 @@ internal sealed class CleanerService : IFeatureService
         _timer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher);
         _timer.Tick += (_, _) => OnTimer();
         _app.Settings.Changed += OnSettingsChanged;
+        WhatsApp = new ManagedDownloads.WhatsAppDownloadsService(app);
         Sync();
     }
 
     public CleanerSession Session => _session;
+
+    /// <summary>The WhatsApp downloads manager rides on the cleaner feature (it is not a feature of its own).</summary>
+    public ManagedDownloads.WhatsAppDownloadsService WhatsApp { get; }
+
+    public void Open() => CleanerWindow.Open(_app, this);
 
     /// <summary>The category being scanned right now, for the busy view.</summary>
     public CleanerCategory? Scanning => _session.ScanningCategory;
@@ -209,5 +215,8 @@ internal sealed class CleanerService : IFeatureService
         _app.Settings.Changed -= OnSettingsChanged;
         _scan?.Cancellation.Cancel();
         _cleanCancel?.Cancel();
+        WhatsApp.Dispose();
+        CleanerWindow.CloseOpen();
+        ManagedDownloads.WhatsAppDownloadsWindow.CloseOpen();
     }
 }

@@ -48,10 +48,13 @@ internal sealed class PackagesService : IFeatureService
 
     public void Sync() { }
 
+    public void Open() => PackagesWindow.Open(this);
+
     public void Dispose()
     {
         try { _active?.Cancel(); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
         _upgradeAll?.Cancel();
+        PackagesWindow.CloseOpen();
     }
 
     private void Raise() => Changed?.Invoke();

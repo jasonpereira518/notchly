@@ -160,8 +160,8 @@ public static class FeatureAvailability
 
     public static IReadOnlyList<string> EnableKeys(this FeaturePreset preset) => preset switch
     {
-        FeaturePreset.Windows => [DefaultsKey.SwitcherEnabled, DefaultsKey.DockPreviewEnabled,
-                                  DefaultsKey.DockClickMinimize, DefaultsKey.WindowMaximizeEnabled],
+        // The switcher and window layout install off ("off until you turn it on"); the dock and maximize
+        // features are built into Windows and have no switch of their own here.
         FeaturePreset.Island => [DefaultsKey.NotchEnabled],
         _ => [],
     };

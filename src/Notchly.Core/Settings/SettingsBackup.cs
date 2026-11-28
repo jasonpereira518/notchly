@@ -30,6 +30,8 @@ public static class SettingsBackup
         DefaultsKey.BrightnessForcedSoftwarePaths, DefaultsKey.BrightnessExtendedDimmingPaths, DefaultsKey.BluetoothSleepRestorePending,
         // The system settings a toggle changed are this machine's too.
         DefaultsKey.FocusFollowsMouseOriginal, DefaultsKey.MouseAccelerationOriginal,
+        // Audio device ids and names exist only on the machine that made them.
+        DefaultsKey.AppOutputDevices, DefaultsKey.SoundOutputSwitcherDeviceUIDs, DefaultsKey.AudioPriorityDeviceNames,
         // The task lives on this machine.
         DefaultsKey.RunElevatedAtLogin,
         // A camera id, a window position and folders of pictures name things on this machine.
@@ -108,8 +110,10 @@ public static class SettingsBackup
         rejected = refused;
         if (JsonNode.Parse(json) is not JsonObject root || root[SettingsKey] is not JsonObject settings)
             throw new FormatException("This file is not a Notchly settings backup.");
-        if ((root[VersionKey] ?? root[LegacyVersionKey])?.GetValue<int>() is not int version || version > BackupVersion)
-            throw new FormatException("This backup was made by a newer version of Notchly.");
+        var versionNode = root[VersionKey] ?? root[LegacyVersionKey];
+        if (versionNode is not JsonValue versionValue || !versionValue.TryGetValue<int>(out var version))
+            throw new FormatException("This file is not a Notchly settings backup.");
+        if (version > BackupVersion) throw new FormatException("This backup was made by a newer version of Notchly.");
 
         foreach (var (key, value) in settings)
         {

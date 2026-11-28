@@ -250,7 +250,7 @@ public sealed class CameraCapture : IDisposable
             var bitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
             if (bitmap is null) return;
             Interlocked.Increment(ref _framesArrived);
-            if (Interlocked.CompareExchange(ref _copyPending, 1, 0) != 0) return; // the UI is busy: drop it
+            if (Interlocked.CompareExchange(ref _copyPending, 1, 0) != 0) { bitmap.Dispose(); return; } // the UI is busy: drop it
             var generation = _generation;
             try
             {

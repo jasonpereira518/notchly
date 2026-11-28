@@ -16,7 +16,15 @@ public static class ShellThumbnails
 
     static ShellThumbnails()
     {
-        var thread = new Thread(() => { foreach (var job in Work.GetConsumingEnumerable()) job(); })
+        var thread = new Thread(() =>
+        {
+            foreach (var job in Work.GetConsumingEnumerable())
+            {
+                // A job that fails must not end this thread, or the process with it.
+                try { job(); }
+                catch (Exception e) { Serilog.Log.Warning(e, "A thumbnail job failed"); }
+            }
+        })
         {
             IsBackground = true,
             Name = "Notchly thumbnails",
@@ -34,10 +42,11 @@ public static class ShellThumbnails
         Work.Add(() =>
         {
             ImageSource? image = null;
+            // A folder that is gone, a path too long, a drive unplugged: no thumbnail, not an exception.
             try { image = Load(path, pixels); }
-            catch (Exception e) when (e is COMException or FileNotFoundException or ArgumentException or UnauthorizedAccessException) { }
+            catch (Exception) { }
             Cache[key] = image;
-            completion.SetResult(image);
+            completion.TrySetResult(image);
         });
         return completion.Task;
     }

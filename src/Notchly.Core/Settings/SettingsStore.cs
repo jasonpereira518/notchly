@@ -171,11 +171,30 @@ public sealed class SettingsStore : IDisposable
             json = root.ToJsonString(WriteOptions);
             _dirty = false;
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temp = _path + ".tmp";
-        File.WriteAllText(temp, json);
-        File.Move(temp, _path, overwrite: true);
+        lock (_writeGate)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                var temp = _path + ".tmp";
+                File.WriteAllText(temp, json);
+                File.Move(temp, _path, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Locked by a scanner or a full disk: keep the change and try again shortly rather than lose it.
+                lock (_gate) _dirty = true;
+                _saveTimer?.Change(RetryMilliseconds, Timeout.Infinite);
+                WriteFailed?.Invoke(e);
+            }
+        }
     }
+
+    private readonly object _writeGate = new();
+    private const int RetryMilliseconds = 2000;
+
+    /// <summary>A write to the settings file failed and will be retried.</summary>
+    public event Action<Exception>? WriteFailed;
 
     private void Load()
     {
@@ -228,7 +247,7 @@ public sealed class SettingsStore : IDisposable
                 object? converted = element.ValueKind switch
                 {
                     JsonValueKind.True or JsonValueKind.False when target == typeof(bool) => element.GetBoolean(),
-                    JsonValueKind.Number when target == typeof(int) => (int)Math.Round(element.GetDouble()),
+                    JsonValueKind.Number when target == typeof(int) => (int)Math.Clamp(Math.Round(element.GetDouble()), int.MinValue, int.MaxValue),
                     JsonValueKind.Number when target == typeof(long) => (long)Math.Round(element.GetDouble()),
                     JsonValueKind.Number when target == typeof(double) => element.GetDouble(),
                     JsonValueKind.String when target == typeof(string) => element.GetString(),

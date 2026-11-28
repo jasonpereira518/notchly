@@ -31,7 +31,11 @@ public sealed class BluetoothSleepService : IFeatureService
 
     private async Task CheckSupportAsync() => Supported = await BluetoothRadio.IsSupportedAsync();
 
-    public void Sync() => PayDebt(_settings);
+    /// <summary>
+    /// Nothing to do: the debt is paid at launch and on wake. Paying it here would run right after going to sleep
+    /// writes it down (that write raises a settings change, which syncs every feature) and undo the power-off.
+    /// </summary>
+    public void Sync() { }
 
     /// <summary>Called at every launch, whether or not the feature is installed: an owed restore is always paid.</summary>
     public static void PayDebt(SettingsStore settings)

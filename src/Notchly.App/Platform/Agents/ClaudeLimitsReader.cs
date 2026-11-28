@@ -96,8 +96,9 @@ public sealed class ClaudeLimitsReader
         }
         Result result;
         try { result = await RunAsync(mine.Token); }
-        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception)
         {
+            // Whatever went wrong, the check ends: leaving `running` set would refuse every later check.
             result = new Result(null, AgentClaudeServer.Failure.Unreachable, ClaudeAccountReading.None);
         }
         lock (gate)

@@ -137,6 +137,8 @@ public sealed class AppMenus : IDisposable
     {
         if (_automation.TryGetValue(window, out var cached) && DateTime.UtcNow - cached.At < CacheLifetime)
             return Titles(cached.Items);
+        // A window with no menu bar (a browser, Explorer) would otherwise be searched afresh at every switch to it.
+        if (_noMenuBar.TryGetValue(window, out var searched) && DateTime.UtcNow - searched < NoMenuBarLifetime) return null;
         var job = new TaskCompletionSource<IReadOnlyList<AutomationElement>?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!TryQueue(() =>
         {
@@ -151,7 +153,8 @@ public sealed class AppMenus : IDisposable
         }
         var items = job.Task.Result;
         Log.Debug("Menu bar read in {Ms} ms ({Count} titles)", (int)(DateTime.UtcNow - started).TotalMilliseconds, items?.Count ?? 0);
-        if (items is null) return null;
+        if (items is null) { _noMenuBar[window] = DateTime.UtcNow; return null; }
+        _noMenuBar.TryRemove(window, out _);
         _automation[window] = (DateTime.UtcNow, items);
         return Titles(items);
     }
@@ -197,7 +200,14 @@ public sealed class AppMenus : IDisposable
         });
     }
 
-    public void Forget(IntPtr window) => _automation.TryRemove(window, out _);
+    public void Forget(IntPtr window)
+    {
+        _automation.TryRemove(window, out _);
+        _noMenuBar.TryRemove(window, out _);
+    }
+
+    private readonly ConcurrentDictionary<IntPtr, DateTime> _noMenuBar = new();
+    private static readonly TimeSpan NoMenuBarLifetime = TimeSpan.FromSeconds(60);
 
     private bool TryQueue(Action job)
     {

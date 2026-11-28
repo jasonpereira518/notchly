@@ -30,18 +30,22 @@ public sealed class FeatureRuntime(SettingsStore settings) : IDisposable
             var available = settings.IsAvailable(feature);
             if (available)
             {
-                if (!_live.TryGetValue(feature, out var service))
+                try
                 {
-                    service = factory();
-                    _live[feature] = service;
-                    Log.Information("Feature {Feature} loaded", FeatureCatalog.Id(feature));
+                    if (!_live.TryGetValue(feature, out var service))
+                    {
+                        service = factory();
+                        _live[feature] = service;
+                        Log.Information("Feature {Feature} loaded", FeatureCatalog.Id(feature));
+                    }
+                    service.Sync();
                 }
-                try { service.Sync(); }
-                catch (Exception e) { Log.Error(e, "Feature {Feature} failed to sync", FeatureCatalog.Id(feature)); }
+                catch (Exception e) { Log.Error(e, "Feature {Feature} failed to load or sync", FeatureCatalog.Id(feature)); }
             }
             else if (_live.Remove(feature, out var service))
             {
-                service.Dispose();
+                try { service.Dispose(); }
+                catch (Exception e) { Log.Error(e, "Feature {Feature} failed to stop", FeatureCatalog.Id(feature)); }
                 Log.Information("Feature {Feature} unloaded", FeatureCatalog.Id(feature));
             }
         }
@@ -49,7 +53,11 @@ public sealed class FeatureRuntime(SettingsStore settings) : IDisposable
 
     public void Dispose()
     {
-        foreach (var service in _live.Values) service.Dispose();
+        foreach (var (feature, service) in _live)
+        {
+            try { service.Dispose(); }
+            catch (Exception e) { Log.Error(e, "Feature {Feature} failed to stop", FeatureCatalog.Id(feature)); }
+        }
         _live.Clear();
     }
 }

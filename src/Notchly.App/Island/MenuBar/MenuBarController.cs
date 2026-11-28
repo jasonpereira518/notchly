@@ -174,6 +174,8 @@ public sealed class MenuBarController : IDisposable
     /// <summary>The standard menus show at once; the app's own replace them when found.</summary>
     private async void LoadOwnMenus(ForegroundApp app, int generation)
     {
+        // With the menus switched off nothing shows them: leave the app's own menu bar unread.
+        if (!_settings.GetBool(DefaultsKey.NotchStripMenus)) return;
         var own = AppMenus.NativeTitles(app.Window);
         if (own is null && ForegroundRules.UsesAutomation(app.ClassName, app.ProcessName))
             own = await _menus.AutomationTitlesAsync(app.Window);

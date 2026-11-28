@@ -51,7 +51,9 @@ public sealed class TrayIconService : IDisposable
     private void UpdateIcon()
     {
         var badge = _micMuted && _app.Settings.GetBool(DefaultsKey.MicMuteMenuBarIndicator);
+        var previous = _icon.Icon;
         _icon.Icon = CreateIcon(TaskbarIsLight(), badge);
+        previous?.Dispose();
         _icon.ToolTipText = badge ? $"{Notchly.Core.AppIdentity.Name} - microphone muted" : Notchly.Core.AppIdentity.Name;
     }
 

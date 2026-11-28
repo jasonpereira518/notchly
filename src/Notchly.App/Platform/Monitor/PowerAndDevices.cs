@@ -25,7 +25,9 @@ public static class PowerSampler
     {
         // Flag 128 is "no battery" and 255 is "unknown": neither has anything to show.
         if (!GetSystemPowerStatus(out var status) || status.BatteryFlag == 255 || (status.BatteryFlag & 128) != 0) return null;
-        var percent = status.BatteryLifePercent == 255 ? 0 : status.BatteryLifePercent;
+        // A percentage Windows does not know yet (just after waking) is no reading, not an empty battery.
+        if (status.BatteryLifePercent == 255) return null;
+        var percent = (int)status.BatteryLifePercent;
         var external = status.ACLineStatus == 1;
         var charging = (status.BatteryFlag & 8) != 0;
         int? rate = null, remaining = null, full = null, design = null;

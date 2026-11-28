@@ -49,8 +49,12 @@ public sealed class FilesPage
             window.FilesScroller.ScrollToHorizontalOffset(window.FilesScroller.HorizontalOffset - e.Delta);
             e.Handled = true;
         };
+        _tiles.MenuOpenChanged += open => _setModal(open);
         shelf.Changed += Render;
     }
+
+    /// <summary>Stops listening to the shelf: the island is stopping and this page goes with it.</summary>
+    public void Detach() => _shelf.Changed -= Render;
 
     private static SolidColorBrush Frozen(Color color)
     {

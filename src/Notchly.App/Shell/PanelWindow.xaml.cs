@@ -29,14 +29,18 @@ public partial class PanelWindow : FluentWindow
         _monitor = new PanelMonitor(MonitorSections, app.Settings);
         _energy = new PanelEnergy(KeepAwakeSection, BrightnessSection, app.Settings);
         _tools = new PanelTools(ToolsSection, app.Settings);
-        Deactivated += (_, _) => Hide();
+        // Clicking the tray icon to close the panel deactivates it first: the click that follows must not open it again.
+        Deactivated += (_, _) => { if (IsVisible) _hiddenByDeactivation = DateTime.UtcNow; Hide(); };
         IsVisibleChanged += (_, e) => { if (e.NewValue is false) { _mixer.Hide(); _monitor.Hide(); _energy.Hide(); _tools.Hide(); } };
         SystemThemeWatcher.Watch(this);
     }
 
+    private DateTime _hiddenByDeactivation = DateTime.MinValue;
+
     public void Toggle()
     {
         if (IsVisible) { Hide(); return; }
+        if (DateTime.UtcNow - _hiddenByDeactivation < TimeSpan.FromMilliseconds(300)) return;
         Refresh();
         Show();
         PlaceAboveTray();

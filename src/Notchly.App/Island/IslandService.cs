@@ -153,6 +153,8 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     private NotchGeometry? _geometry;
     private string _placementKey = "";
 
+    private IntPtr _previousForeground;
+    private int _batteryRowCount;
     private bool _running, _expanded, _openedByHover, _focusTaken, _inside, _hoverEmphasized, _hiddenInFullscreen;
     private bool _updatingControls, _seeking;
     /// <summary>Where a scrub let go, shown until the player reports its new position.</summary>
@@ -330,7 +332,7 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         _pollTimer = NewTimer(CheckFullscreen, TimeSpan.FromSeconds(1));
         _tickTimer = NewTimer(OnTick, TimeSpan.FromMilliseconds(250));
         // Apps change colour without changing focus (a theme, a tab): read the top again now and then.
-        _tintTimer = NewTimer(UpdateTint, TimeSpan.FromSeconds(2));
+        _tintTimer = NewTimer(() => { FollowPointer(); UpdateTint(); }, TimeSpan.FromSeconds(2));
         _tintTimer.Start();
         _barsTimer = NewTimer(OnBars, TimeSpan.FromMilliseconds(33));
         _lyricsTimer = NewTimer(OnLyricsTimer);
@@ -362,6 +364,10 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         _equalizer?.Dispose(); _equalizer = null;
         _dragHook?.Dispose(); _dragHook = null;
         _revealZone = null;
+        // Pages hidden and detached first: their timers and the shelf's events would otherwise keep drawing into a closed window.
+        _files?.Detach();
+        if (_clipboardPage is not null) _clipboardPage.Visible = false;
+        if (_agentsPage is not null) _agentsPage.Visible = false;
         _shelf = null; _files = null; _clipboardPage = null; _toolsPage?.Dispose(); _toolsPage = null; _capturesPage?.Dispose(); _capturesPage = null;
         _downloads?.Dispose(); _downloads = null; _downloadsPage = null;
         _calendar?.Dispose(); _calendar = null; _calendarPage = null;
@@ -389,6 +395,8 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         _strip?.Close(); _strip = null;
         _window?.Close(); _window = null;
         _expanded = false; _notice = null; _drawn = SizeD.Zero; _target = SizeD.Zero; _placementKey = "";
+        // Per-session state: a flag left set would carry into the next start.
+        _modalOpen = false; _inside = false; _focusTaken = false; _seeking = false; _hoverEmphasized = false; _previousForeground = IntPtr.Zero;
         Log.Information("Island stopped");
     }
 
@@ -402,6 +410,14 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     }
 
     // MARK: Settings
+
+    /// <summary>"Follow the pointer": the island moves to the display the pointer has gone to, while it is closed.</summary>
+    private void FollowPointer()
+    {
+        if (!_running || _expanded || _window is null || _display is not { } current) return;
+        if (NotchEnum.Parse(_settings.GetString(DefaultsKey.NotchDisplay), NotchDisplay.Automatic) != NotchDisplay.Pointer) return;
+        if (Displays.Choose(NotchDisplay.Pointer) is { } target && target.DeviceName != current.DeviceName) ApplySettings();
+    }
 
     private void ApplySettings()
     {
@@ -970,6 +986,9 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         if (takeFocus)
         {
             _focusTaken = true;
+            // Remembered so that closing the island gives the keyboard back to the app it came from.
+            var before = Native.GetForegroundWindow();
+            _previousForeground = before != _window.Handle ? before : IntPtr.Zero;
             _window.TakeFocus();
         }
         Refresh();
@@ -1004,11 +1023,16 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         _batteryTimer?.Stop();
         _batteryPanelOpen = false;
         _window.HomeBatteryPanel.Visibility = Visibility.Collapsed;
+        _window.HomePlayer.Visibility = Visibility.Visible;
         _openedByHover = false;
         if (_focusTaken)
         {
             _focusTaken = false;
             _window.SetActivatable(false);
+            // Still in front when it closes (Esc, a gesture): hand focus back rather than leave it on a closed island.
+            if (Native.GetForegroundWindow() == _window.Handle && _previousForeground != IntPtr.Zero && Native.IsWindow(_previousForeground))
+                Native.SetForegroundWindow(_previousForeground);
+            _previousForeground = IntPtr.Zero;
         }
         _hoverState.Close(_inside);
         if (_downloadsPage is not null) _downloadsPage.Visible = false;
@@ -2236,9 +2260,16 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         window.FilesMediaDrop.Background = new SolidColorBrush(over ? Color.FromArgb(0xE6, 0x2A, 0x5D, 0xD8) : Color.FromArgb(0xCC, 0x20, 0x20, 0x24));
     }
 
+    /// <summary>
+    /// A drag that leaves without dropping takes the media drop target away, and the shelf's drop target too: with
+    /// drag-reveal on its own hook and timer do that, but without it nothing else would.
+    /// </summary>
     private void OnDragLeave(object sender, DragEventArgs e)
     {
         if (_window is { } window) window.FilesMediaDrop.Visibility = Visibility.Collapsed;
+        if (RevealEnabled || !_dragPlaceholder) return;
+        _dragPlaceholder = false;
+        Refresh();
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -2266,11 +2297,17 @@ public sealed class IslandService : IFeatureService, IMascotIsland
             if (_window is { } window) window.FilesMediaDrop.Visibility = Visibility.Collapsed;
             // Whatever the tools write lands on the shelf, as upstream's media drop does.
             open(media, produced => _shelf?.AddFiles(produced));
+            _dragPlaceholder = false;
             return;
         }
         if (_window is { } hidden) hidden.FilesMediaDrop.Visibility = Visibility.Collapsed;
-        if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable) return;
-        var added = _shelf.AddDrop(e.Data);
+        if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable) { _dragPlaceholder = false; return; }
+        var added = default(Notchly.Core.Shelf.ShelfItem);
+        try { added = _shelf.AddDrop(e.Data); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "A drop could not be added to the shelf");
+        }
         _dragPlaceholder = false;
         _revealTimer?.Stop();
         if (added is not null)
@@ -3071,7 +3108,10 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         if (_window is not { } w) return;
         open &= _power?.Battery.HasBattery == true;
         _batteryPanelOpen = open;
+        _batteryRowCount = 0;
         w.HomeBatteryPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        // The page holds only so much: the readings take the player's place while they are shown.
+        w.HomePlayer.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         UpdateBatteryReading();
         Refresh();
     }
@@ -3107,26 +3147,44 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         w.HomeBatteryIcon.Text = BatteryGlyph(battery);
         w.HomeBatteryChip.IsHitTestVisible = battery.HasBattery;
         if (!_batteryPanelOpen) return;
-        var rows = BatteryDetails.Rows(_batteryReading ?? new BatteryReading(battery.Percent, battery.PluggedIn, battery.Charging), _chipPower);
+        var rows = BatteryDetails.Rows(_batteryReading ?? new BatteryReading(battery.Percent, battery.PluggedIn, battery.Charging), _chipPower).ToList();
+        // The chip's counters need a second sample: hold its place meanwhile, so the panel is not taller a few seconds on.
+        if (_chipPower is null && _chipSampler is { Supported: true }) rows.Insert(Math.Min(rows.Count, rows.FindIndex(x => x.Label == "Battery") + 1 + (rows.Any(x => x.Label == "System") ? 1 : 0)), ("Chip", "…"));
         var grid = w.HomeBatteryRows;
         grid.Children.Clear();
         grid.RowDefinitions.Clear();
+        // Two pairs a row: five readings in one column would be taller than the page holds.
         if (grid.ColumnDefinitions.Count == 0)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         }
+        var perColumn = (rows.Count + 1) / 2;
+        for (var n = 0; n < perColumn; n++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (var i = 0; i < rows.Count; i++)
         {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var top = i == 0 ? 0 : 4;
+            var row = i % perColumn;
+            var column = i / perColumn * 2;
+            var top = row == 0 ? 0 : 2;
             var label = new TextBlock { Text = rows[i].Label, FontSize = 12, Foreground = (Brush)w.Resources["Dim"], Margin = new Thickness(0, top, 0, 0) };
-            var value = new TextBlock { Text = rows[i].Value, FontSize = 12, Margin = new Thickness(0, top, 0, 0) };
-            Grid.SetRow(label, i);
-            Grid.SetRow(value, i);
-            Grid.SetColumn(value, 1);
+            var value = new TextBlock
+            {
+                Text = rows[i].Value, FontSize = 12, Margin = new Thickness(0, top, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            Grid.SetRow(label, row);
+            Grid.SetRow(value, row);
+            Grid.SetColumn(label, column);
+            Grid.SetColumn(value, column + 1);
             grid.Children.Add(label);
             grid.Children.Add(value);
+        }
+        // A reading that appears later (the chip's power, once its counters have primed) makes the page taller: the island follows.
+        if (rows.Count != _batteryRowCount)
+        {
+            _batteryRowCount = rows.Count;
+            Refresh();
         }
     }
 

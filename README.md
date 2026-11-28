@@ -84,8 +84,9 @@ for the porting plan.
     panel has System, Network, Disk and Power sections with usage bars, history graphs and expandable top apps. Optional alerts
     (sustained high processor use, critical memory, a nearly full disk, a low battery) and optional tray readouts (one small
     icon per metric, values or bars) are off until you turn them on in Settings → System monitor. Readings are taken only while
-    something shows them. Windows reports no temperatures, fan speeds, system or adapter power, or per-app network use to apps,
-    so those wait for the elevated helper (M12).
+    something shows them. Windows reports no temperatures, fan speeds, processor and graphics power, or per-app network use to
+    apps, so those come from an optional elevated helper (M12a): a small Windows service you install once from Settings → System
+    monitor (one permission prompt), that talks only to your account and this copy of Notchly. Without it everything else works.
   - **Energy** (M6): **Keep awake** holds Windows awake for a length you pick, until a time, or until you stop it, with extend buttons,
     a battery limit, pause while locked, a pointer nudge, rules (an external display, mains power, certain apps), a countdown on
     the island and in the tray menu, and closed-lid mode that changes Windows' lid action for the session and always puts it

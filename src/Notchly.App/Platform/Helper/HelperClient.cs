@@ -46,6 +46,8 @@ public sealed class HelperClient : IDisposable
     /// <summary>Whether the service is installed, read from where Windows lists services (any user may read it).</summary>
     public static bool IsInstalled()
     {
+        // A named test pipe (NOTCHLY_HELPER_PIPE, for the console helper) counts as an installed helper.
+        if (Environment.GetEnvironmentVariable("NOTCHLY_HELPER_PIPE") is { Length: > 0 }) return true;
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{HelperProtocol.ServiceName}");

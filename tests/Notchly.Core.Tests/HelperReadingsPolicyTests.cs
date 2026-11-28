@@ -155,6 +155,24 @@ public class HelperReadingsPolicyTests
     [InlineData(106, 90)]
     public void TheTemperatureLimitStaysInRange(int stored, int expected) => Assert.Equal(expected, AlertRules.CpuTemperatureThreshold(stored));
 
+    [Theory]
+    [InlineData(40, UsageLevel.Normal)]
+    [InlineData(74.9, UsageLevel.Normal)]
+    [InlineData(75, UsageLevel.Elevated)]
+    [InlineData(89.9, UsageLevel.Elevated)]
+    [InlineData(90, UsageLevel.Critical)]
+    [InlineData(101, UsageLevel.Critical)]
+    public void TemperaturesReadAsWarmAndHot(double celsius, UsageLevel level) => Assert.Equal(level, TemperatureSupport.Level(celsius));
+
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(850, "850")]
+    [InlineData(999, "999")]
+    [InlineData(1000, "1k")]
+    [InlineData(3200, "3.2k")]
+    [InlineData(5750, "5.8k")]
+    public void FanSpeedsAreCompact(int rpm, string text) => Assert.Equal(text, TemperatureSupport.FanText(rpm));
+
     [Fact]
     public void TheAlertTriggersAtTheLimit()
     {

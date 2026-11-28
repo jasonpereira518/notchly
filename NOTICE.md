@@ -17,3 +17,11 @@ upstream update feed.
 ## Agent logos
 
 The AI agents page draws the Claude, OpenAI, Cursor, GitHub Copilot and OpenCode marks as vector paths from the Simple Icons set (CC0). The marks are trademarks of their owners and appear only to identify each agent.
+
+## Elevated helper
+
+The optional helper service (`src/Notchly.Helper`) links **LibreHardwareMonitor** (`LibreHardwareMonitorLib`),
+<https://github.com/LibreHardwareMonitor/LibreHardwareMonitor>, licensed under the Mozilla Public License 2.0, unmodified, to read
+temperatures, fan speeds and power. It talks to the CPU through the **PawnIO** driver, <https://pawnio.eu>, which the user installs
+separately; Notchly neither bundles nor removes it. Per-process network use is read through Microsoft's **TraceEvent** library
+(`Microsoft.Diagnostics.Tracing.TraceEvent`, MIT license).

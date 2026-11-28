@@ -5,8 +5,8 @@
     <!-- The Windows SDK projection gives direct access to WinRT APIs: media controls, power, OCR. -->
     <!-- 26100 because the winget COM projection (below) is built against that Windows SDK. -->
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
-    <!-- winget is reached through its out-of-process COM server: no native factory dll is copied and no platform is needed. -->
-    <MicrosoftManagementDeployment-FactoryLinkage>none</MicrosoftManagementDeployment-FactoryLinkage>
+    <!-- winget is reached through its out-of-process COM server; the small static factory dll beside the app creates its option objects (x64 build). -->
+    <MicrosoftManagementDeployment-Platform>x64</MicrosoftManagementDeployment-Platform>
     <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>

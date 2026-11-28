@@ -34,6 +34,8 @@ public static class SettingsBackup
         DefaultsKey.AppOutputDevices, DefaultsKey.SoundOutputSwitcherDeviceUIDs, DefaultsKey.AudioPriorityDeviceNames,
         // The task lives on this machine.
         DefaultsKey.RunElevatedAtLogin,
+        // Which helper protocol this PC last spoke to means nothing on another.
+        DefaultsKey.FanControlHelperVersion,
         // A camera id, a window position and folders of pictures name things on this machine.
         DefaultsKey.CameraPreviewDeviceId, DefaultsKey.ScratchpadWindowOrigin, DefaultsKey.WallpaperOwnPaths, DefaultsKey.WallpaperExcludedOwnPaths,
         // What the command bar learned, and the folders it searches, belong to this machine (the habit digests mean nothing without their key).

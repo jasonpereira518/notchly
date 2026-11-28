@@ -264,6 +264,9 @@ internal sealed class QuickLauncherView
             case QuickLauncherItem.WindowLayout: stack.Children.Add(Layouts()); break;
             case QuickLauncherItem.UrlCleaner: stack.Children.Add(UrlCleaner()); break;
             case QuickLauncherItem.Media: stack.Children.Add(MediaTools()); break;
+            case QuickLauncherItem.Cleaner: stack.Children.Add(OpenPanel("Finds caches, logs and leftovers, and shows them before anything is removed.", "Open the Cleaner", () => _service.App.Features.Get<Notchly.App.Cleaner.CleanerService>(AppFeature.Cleaner)?.Open())); break;
+            case QuickLauncherItem.Uninstaller: stack.Children.Add(OpenPanel("Removes a program, then shows what it left behind.", "Open the Uninstaller", () => _service.App.Features.Get<Notchly.App.Uninstall.UninstallerService>(AppFeature.Uninstaller)?.Open())); break;
+            case QuickLauncherItem.Homebrew: stack.Children.Add(OpenPanel("Search, install, update and remove packages with winget.", "Open Packages", () => _service.App.Features.Get<Notchly.App.Packages.PackagesService>(AppFeature.Homebrew)?.Open())); break;
         }
         return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 470, Content = stack };
     }
@@ -320,6 +323,16 @@ internal sealed class QuickLauncherView
             grid.Children.Add(tile);
         }
         return grid;
+    }
+
+    private UIElement OpenPanel(string description, string label, Action open)
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = description, Foreground = Soft, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch };
+        button.Click += (_, _) => { _service.Hide(); open(); };
+        stack.Children.Add(button);
+        return stack;
     }
 
     private UIElement MediaTools()

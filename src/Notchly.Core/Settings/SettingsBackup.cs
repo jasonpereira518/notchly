@@ -44,6 +44,15 @@ public static class SettingsBackup
         DefaultsKey.RecorderSaveFolder, DefaultsKey.RecorderMicrophoneDevice,
         // A watermark logo is a file on this machine.
         DefaultsKey.MediaImageWatermarkLogoPath,
+        // App management: when things last ran, what was announced, and the organizer's folder and records belong to this PC.
+        DefaultsKey.CleanerLastAutoRun, DefaultsKey.CleanerLastAutoFreed, DefaultsKey.CleanerLastAutoFailed,
+        DefaultsKey.WhatsAppDownloadsAutomaticStartDate, DefaultsKey.WhatsAppDownloadsLastAutoRun, DefaultsKey.WhatsAppDownloadsLastCleanup,
+        DefaultsKey.WhatsAppDownloadsLastCleanupCount, DefaultsKey.WhatsAppDownloadsLastCleanupBytes, DefaultsKey.WhatsAppDownloadsLastCleanupFailed,
+        DefaultsKey.WhatsAppDownloadsLastCleanupAutomatic, DefaultsKey.WhatsAppDownloadsExclusions, DefaultsKey.WhatsAppDownloadsAccessConfirmed,
+        DefaultsKey.WhatsAppOrganizerDestinationPath, DefaultsKey.WhatsAppOrganizerRecords, DefaultsKey.WhatsAppOrganizerUndoTransaction,
+        DefaultsKey.WhatsAppOrganizerLastRun, DefaultsKey.WhatsAppOrganizerLastMoved, DefaultsKey.WhatsAppOrganizerLastDuplicates,
+        DefaultsKey.WhatsAppOrganizerLastFailed, DefaultsKey.AppUpdatesLastCheck, DefaultsKey.AppUpdatesLastCount,
+        DefaultsKey.AppUpdatesNotifiedIds,
     };
 
     public static string Export(SettingsStore store)

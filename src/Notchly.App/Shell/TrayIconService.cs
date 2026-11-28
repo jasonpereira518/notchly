@@ -95,12 +95,24 @@ public sealed class TrayIconService : IDisposable
         menu.Items.Add(recorder);
         var media = Item("Media tools…", () => app.Features.Get<MediaTools.MediaToolsService>(AppFeature.MediaTools)?.Open());
         menu.Items.Add(media);
+        var cleaner = Item("Clean up this PC…", () => app.Features.Get<Cleaner.CleanerService>(AppFeature.Cleaner)?.Open());
+        menu.Items.Add(cleaner);
+        var uninstaller = Item("Uninstall an app…", () => app.Features.Get<Uninstall.UninstallerService>(AppFeature.Uninstaller)?.Open());
+        menu.Items.Add(uninstaller);
+        var packages = Item("Packages…", () => app.Features.Get<Packages.PackagesService>(AppFeature.Homebrew)?.Open());
+        menu.Items.Add(packages);
+        var updates = Item("App updates…", () => app.Features.Get<AppUpdates.AppUpdatesService>(AppFeature.AppUpdates)?.Open());
+        menu.Items.Add(updates);
         menu.Opened += (_, _) =>
         {
             screenshot.Visibility = app.Features.Get<Screenshots.ScreenshotService>(AppFeature.Screenshot) is null ? Visibility.Collapsed : Visibility.Visible;
             var recording = app.Features.Get<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder);
             recorder.Visibility = recording is null ? Visibility.Collapsed : Visibility.Visible;
             recorder.Header = recording?.IsActive == true ? "Stop recording" : "Record the screen";
+            cleaner.Visibility = app.Features.Get<Cleaner.CleanerService>(AppFeature.Cleaner) is null ? Visibility.Collapsed : Visibility.Visible;
+            uninstaller.Visibility = app.Features.Get<Uninstall.UninstallerService>(AppFeature.Uninstaller) is null ? Visibility.Collapsed : Visibility.Visible;
+            packages.Visibility = app.Features.Get<Packages.PackagesService>(AppFeature.Homebrew) is null ? Visibility.Collapsed : Visibility.Visible;
+            updates.Visibility = app.Features.Get<AppUpdates.AppUpdatesService>(AppFeature.AppUpdates) is null ? Visibility.Collapsed : Visibility.Visible;
             media.Visibility = app.Features.Get<MediaTools.MediaToolsService>(AppFeature.MediaTools) is null ? Visibility.Collapsed : Visibility.Visible;
             scratchpad.Visibility = app.Features.Get<Tools.ScratchpadService>(AppFeature.Scratchpad) is null ? Visibility.Collapsed : Visibility.Visible;
             wallpaper.Visibility = app.Features.Get<Tools.WallpaperService>(AppFeature.Wallpaper) is null ? Visibility.Collapsed : Visibility.Visible;

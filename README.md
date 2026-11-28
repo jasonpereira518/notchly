@@ -4,7 +4,7 @@ A Windows 11 port of [vorssaint-utils](https://github.com/vorssaint/vorssaint-ut
 toolkit, built for an HP OMEN 16 with no physical notch. It starts with the **Dynamic Island**: a notch drawn under the
 webcam at the top centre of the screen, with music, volume/brightness/battery notices and timers.
 
-Status: milestones M0–M10c (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; screenshots; the screen recorder; and the media tools). See
+Status: milestones M0–M11 (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; screenshots; the screen recorder; the media tools; and app management: cleaner, uninstaller, package manager and app updates). See
 [docs/PARITY.md](docs/PARITY.md) for every upstream feature and where it stands, and [docs/ROADMAP.md](docs/ROADMAP.md)
 for the porting plan.
 
@@ -151,6 +151,14 @@ for the porting plan.
     watermark, a background, file-name patterns and saved settings, read the text out of a picture with Windows' own recognition, and
     open any video in the screen recorder's editor. It all runs on this PC with Windows' encoders: no FFmpeg, nothing uploaded. WebM and
     MKV need Windows codec extensions.
+  - **App management** (M11, in Settings → Tools; open from the launcher, the command bar, the tray or the radial menu):
+    the **Cleaner** finds caches, logs, leftover data of removed packaged apps, start-up entries that go nowhere, developer caches,
+    the Recycle Bin, old device backups and old screenshots, shows them for review and cleans what stays ticked (now, or daily or
+    weekly); the **Uninstaller** runs a program's own uninstaller (or winget's) and then lists what it left behind, ticking only exact
+    matches, and can offer that check when a program is removed elsewhere; **Packages** and **App updates** use winget and the
+    Microsoft Store (search, install, update, remove, skip a version); and a **WhatsApp downloads** manager can clean old files and
+    file new ones from Downloads. Nothing is installed, removed or cleaned without a click, and places that need administrator
+    rights are left alone.
   - Live activities in the closed island: music (cover + bars), timer countdown, a watched area, downloads, event countdown, working agents.
   - Notices: volume (optionally owns the volume keys — no Windows flyout), brightness, mic mute, charger and low
     battery, track changes.

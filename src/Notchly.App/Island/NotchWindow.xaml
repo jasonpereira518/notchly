@@ -444,9 +444,9 @@
                         <Grid x:Name="HomePage">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="14" />
+                                <RowDefinition Height="10" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="14" />
+                                <RowDefinition Height="10" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
@@ -542,7 +542,7 @@
                             </WrapPanel>
                             <!-- The battery chip's details: what Windows reports, refreshed while it is open. -->
                             <Border Grid.Row="5" x:Name="HomeBatteryPanel" Visibility="Collapsed" Background="#14FFFFFF"
-                                    CornerRadius="12" Padding="12,8" Margin="0,14,0,0">
+                                    CornerRadius="12" Padding="12,6" Margin="0,10,0,0">
                                 <Grid x:Name="HomeBatteryRows" />
                             </Border>
                         </Grid>

@@ -36,3 +36,25 @@ public sealed class SettingsWriteTests : IDisposable
         store.Dispose();
     }
 }
+
+public sealed class SettingsBackupHardeningTests
+{
+    [Theory]
+    [InlineData("{\"schemaVersion\":\"two\",\"settings\":{}}")]
+    [InlineData("{\"schemaVersion\":1.5,\"settings\":{}}")]
+    [InlineData("{\"schemaVersion\":null,\"settings\":{}}")]
+    public void ABackupWithAnUnreadableVersionIsRefusedWithAMessage(string json)
+    {
+        var store = SettingsStore.InMemory();
+        Assert.Throws<FormatException>(() => SettingsBackup.Import(store, json));
+    }
+
+    [Fact]
+    public void AnImportedNumberTooBigForAWholeNumberIsClampedNotWrapped()
+    {
+        var store = SettingsStore.InMemory();
+        store.Set(DefaultsKey.NotchHeight, 24);
+        store.SetMany(new Dictionary<string, System.Text.Json.Nodes.JsonNode?> { [DefaultsKey.NotchHeight] = System.Text.Json.Nodes.JsonNode.Parse("1e12") });
+        Assert.Equal(int.MaxValue, store.GetInt(DefaultsKey.NotchHeight));
+    }
+}

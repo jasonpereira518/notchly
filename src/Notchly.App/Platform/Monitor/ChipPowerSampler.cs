@@ -11,6 +11,9 @@ public sealed class ChipPowerSampler : IDisposable
     private int _power = -1;
     private bool _primed;
 
+    /// <summary>True once the counters exist on this machine (the first read primes them, so it has no value yet).</summary>
+    public bool Supported => _power >= 0;
+
     /// <summary>One read; the first only primes the counters and returns null.</summary>
     public ChipPower? Read()
     {

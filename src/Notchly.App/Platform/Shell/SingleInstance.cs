@@ -52,7 +52,7 @@ public sealed class SingleInstance : IDisposable
             using var writer = new StreamWriter(client);
             writer.WriteLine(request);
         }
-        catch (Exception e) when (e is TimeoutException or IOException)
+        catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException)
         {
             Log.Warning(e, "Could not reach the running instance");
         }
@@ -72,7 +72,13 @@ public sealed class SingleInstance : IDisposable
                 if (!string.IsNullOrWhiteSpace(line)) RequestReceived?.Invoke(line.Trim());
             }
             catch (OperationCanceledException) { return; }
-            catch (IOException e) { Log.Warning(e, "Instance pipe error"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Pause before listening again, or a pipe that keeps failing would spin and flood the log.
+                Log.Warning(e, "Instance pipe error");
+                try { await Task.Delay(1000, token); }
+                catch (OperationCanceledException) { return; }
+            }
         }
     }
 

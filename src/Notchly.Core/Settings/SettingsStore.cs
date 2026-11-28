@@ -247,7 +247,7 @@ public sealed class SettingsStore : IDisposable
                 object? converted = element.ValueKind switch
                 {
                     JsonValueKind.True or JsonValueKind.False when target == typeof(bool) => element.GetBoolean(),
-                    JsonValueKind.Number when target == typeof(int) => (int)Math.Round(element.GetDouble()),
+                    JsonValueKind.Number when target == typeof(int) => (int)Math.Clamp(Math.Round(element.GetDouble()), int.MinValue, int.MaxValue),
                     JsonValueKind.Number when target == typeof(long) => (long)Math.Round(element.GetDouble()),
                     JsonValueKind.Number when target == typeof(double) => element.GetDouble(),
                     JsonValueKind.String when target == typeof(string) => element.GetString(),

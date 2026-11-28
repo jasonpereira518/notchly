@@ -152,6 +152,48 @@ internal sealed class PackagesService : IFeatureService
             source, null, null, installed is not null && package.IsUpdateAvailable);
     }
 
+
+    /// <summary>
+    /// What winget knows about each installed package it manages, with the product codes and package families it correlates, for the
+    /// uninstaller's ownership check ("does winget manage this program, and under which id?").
+    /// </summary>
+    public async Task<IReadOnlyList<WingetInstalledRecord>?> OwnershipRecordsAsync()
+    {
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                if (!await WingetCom.IsAvailableAsync()) return null;
+                var catalog = await WingetCom.ConnectInstalledAsync();
+                if (catalog is null) return null;
+                var result = await catalog.FindPackagesAsync(new FindPackagesOptions());
+                var records = new List<WingetInstalledRecord>();
+                for (var i = 0; i < result.Matches.Count; i++)
+                {
+                    var package = result.Matches[i].CatalogPackage;
+                    if (Map(package) is not { } entry || !PackageIds.IsValid(entry.Id)) continue;
+                    var installed = package.InstalledVersion;
+                    var codes = new List<string?>();
+                    var families = new List<string?>();
+                    if (installed is not null)
+                    {
+                        for (var c = 0; c < installed.ProductCodes.Count; c++) codes.Add(installed.ProductCodes[c]);
+                        for (var f = 0; f < installed.PackageFamilyNames.Count; f++) families.Add(installed.PackageFamilyNames[f]);
+                    }
+                    var count = Math.Max(1, Math.Max(codes.Count, families.Count));
+                    for (var n = 0; n < count; n++)
+                        records.Add(WingetInstalledRecord.From(entry, n < codes.Count ? codes[n] : null, n < families.Count ? families[n] : null));
+                }
+                return (IReadOnlyList<WingetInstalledRecord>?)records;
+            });
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException or InvalidOperationException)
+        {
+            Log.Debug(e, "Packages: ownership records could not be read");
+            return null;
+        }
+    }
+
     // MARK: Operations
 
     public Task<bool> InstallAsync(PackageEntry package) => RunAsync(PackageOperation.Install, package, false);

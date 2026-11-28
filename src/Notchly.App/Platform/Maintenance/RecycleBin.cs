@@ -13,6 +13,8 @@ internal static class RecycleBin
     private struct ShQueryRbInfo
     {
         public uint Size;
+        // The header pads the 64-bit structure after its size (the packing only holds the two counters together).
+        public uint Padding;
         public long SizeOnDisk;
         public long ItemCount;
     }

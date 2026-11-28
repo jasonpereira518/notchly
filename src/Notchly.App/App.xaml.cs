@@ -93,7 +93,15 @@ public partial class App : Application
         Scroll = new MouseInput.ScrollPipeline(this);
         Features = new FeatureRuntime(Settings);
         ClipboardWatch = new Pasteboard.ClipboardMonitor(new Pasteboard.Win32ClipboardAccess(), Dispatcher);
-        Features.Bind(AppFeature.Notch, () => new IslandService(Settings, Input, Dispatcher));
+        Features.Bind(AppFeature.Notch, () => new IslandService(Settings, Input, Dispatcher)
+        {
+            MediaDrop = (files, produced) =>
+            {
+                if (Features.Get<MediaTools.MediaToolsService>(AppFeature.MediaTools) is not { } media) return false;
+                media.Open(null, files, produced);
+                return true;
+            },
+        });
         Monitor = new Monitor.SystemMonitor(Settings, Dispatcher);
         TrayReadouts = new TrayReadoutService(this);
         MonitorAlerts = new Monitor.MonitorAlertService(Settings, Monitor, (title, body) => Tray?.Notify(title, body));
@@ -134,6 +142,7 @@ public partial class App : Application
         Features.Bind(AppFeature.ColorPicker, () => new Tools.ColorPickerService(Settings, Hotkeys, Dispatcher));
         Features.Bind(AppFeature.Screenshot, () => new Screenshots.ScreenshotService(this));
         Features.Bind(AppFeature.ScreenRecorder, () => new Recorder.ScreenRecorderService(this));
+        Features.Bind(AppFeature.MediaTools, () => new MediaTools.MediaToolsService(this));
         Features.Bind(AppFeature.ScreenOCR, () => new Tools.ScreenTextService(Settings, Hotkeys, Dispatcher));
         Features.Bind(AppFeature.RadialMenu, () => new Radial.RadialMenuService(this));
         Features.Bind(AppFeature.QuickLauncher, () => new Launcher.QuickLauncherService(this));

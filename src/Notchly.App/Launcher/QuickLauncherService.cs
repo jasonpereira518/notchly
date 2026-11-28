@@ -26,6 +26,7 @@ internal sealed class QuickLauncherService : IFeatureService, IQuickLauncherHost
         QuickLauncherItem.KeepAwake, QuickLauncherItem.Toggles, QuickLauncherItem.MicMute, QuickLauncherItem.ScreenOcr, QuickLauncherItem.ColorPicker,
         QuickLauncherItem.Clipboard, QuickLauncherItem.WindowLayout, QuickLauncherItem.Cleaning, QuickLauncherItem.UrlCleaner,
         QuickLauncherItem.CameraPreview, QuickLauncherItem.Scratchpad, QuickLauncherItem.Screenshot, QuickLauncherItem.ScreenRecorder,
+        QuickLauncherItem.Media,
     ];
 
     private readonly App _app;

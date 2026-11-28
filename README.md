@@ -4,7 +4,7 @@ A Windows 11 port of [vorssaint-utils](https://github.com/vorssaint/vorssaint-ut
 toolkit, built for an HP OMEN 16 with no physical notch. It starts with the **Dynamic Island**: a notch drawn under the
 webcam at the top centre of the screen, with music, volume/brightness/battery notices and timers.
 
-Status: milestones M0–M10b (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; screenshots; and the screen recorder). See
+Status: milestones M0–M10c (setup, shell, island core, the island extensions: lyrics, live equalizer, files, downloads, calendar, AI agents, notifications, camera, accessories, Watch and the companion; sound: mixer, output switcher, device priority, microphone mute; the system monitor; energy and quick tools; windows and input; clipboard and files; the small tools; the command bar; the quick panel and radial menu; screenshots; the screen recorder; and the media tools). See
 [docs/PARITY.md](docs/PARITY.md) for every upstream feature and where it stands, and [docs/ROADMAP.md](docs/ROADMAP.md)
 for the porting plan.
 
@@ -144,7 +144,13 @@ for the porting plan.
     screen capture into an H.264 file, with each sound in a file of its own, so the editor can change them later. The editor opens when you
     stop: trim, cut out stretches, speed, zoom that leans in on clicks and typing, a smoothed pointer with a click ring, captions,
     pictures, blurs to hide a part, a backdrop and shape, saved looks, then save or copy as MP4 or GIF. It never installs a hook: the
-    pointer and key times are read while recording, and no key is stored. No share links, and no HEVC (that comes with the media tools).
+    pointer and key times are read while recording, and no key is stored. No share links.
+  - **Media tools** (M10c, in Settings → Tools; open it from the launcher, the command bar, the tray, the island's Captures page, or by dropping
+    pictures or a video on the island's Files page): compress a video by quality or to a file size (H.264, and HEVC when Windows has the
+    codec), turn a clip into a GIF, convert and resize pictures in batches (JPEG, PNG, PDF, and HEIC when Windows has it) with a
+    watermark, a background, file-name patterns and saved settings, read the text out of a picture with Windows' own recognition, and
+    open any video in the screen recorder's editor. It all runs on this PC with Windows' encoders: no FFmpeg, nothing uploaded. WebM and
+    MKV need Windows codec extensions.
   - Live activities in the closed island: music (cover + bars), timer countdown, a watched area, downloads, event countdown, working agents.
   - Notices: volume (optionally owns the volume keys — no Windows flyout), brightness, mic mute, charger and low
     battery, track changes.

@@ -213,7 +213,8 @@ public static class FeatureCatalog
             "Text is read by Windows' own engine and codes by ZXing.Net, all on this PC. No second recognition pass and no micro QR.");
         Add(AppFeature.CleaningMode, g, "Cleaning mode", "Lock keyboard input while cleaning.", Glyph.Sparkle, none, true, WindowsStatus.Ported, "M9",
             "Ctrl+Alt+Delete cannot be blocked from a program, so it still works while the keyboard is locked.");
-        Add(AppFeature.MediaTools, g, "Media tools", "Compress video, convert images, make GIFs.", Glyph.Photo, none, true, P, "M10");
+        Add(AppFeature.MediaTools, g, "Media tools", "Compress video, convert images, make GIFs.", Glyph.Photo, none, true, WindowsStatus.Ported, "M10",
+            "Compress a video to a size or a quality, turn a clip into a GIF, convert and resize pictures in batches (JPEG, PNG, PDF, and HEIC where Windows has it) with watermarks and saved settings, and read the text out of a picture. Uses Windows' own encoders; HEVC and HEIC appear when this PC has the codec extensions.");
         Add(AppFeature.Cleaner, g, "Cleaner", "Remove caches, logs and leftovers on a schedule.", Glyph.Broom, none, true, P, "M11");
         Add(AppFeature.Uninstaller, g, "Uninstaller", "Remove apps and review their leftovers.", Glyph.Trash, none, true, P, "M11");
         Add(AppFeature.Homebrew, g, "Package manager", "Search, install and remove winget packages.", Glyph.Package, none, true, P, "M11",

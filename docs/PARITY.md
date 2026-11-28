@@ -2,7 +2,7 @@
 
 Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate whenever a feature's status changes.
 
-**63 ported**, 6 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
+**64 ported**, 5 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
 
 ## Windows & Taskbar
 
@@ -78,7 +78,7 @@ Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate wheneve
 | `colorPicker` | Color picker | ✅ Ported | M9 | A frozen screen with a magnifier; HEX, RGB, HSL or SwiftUI. Upstream's system sampler fallback and loupe zoom options are not built. |
 | `screenOCR` | Copy text from screen | ✅ Ported | M9 | Text is read by Windows' own engine and codes by ZXing.Net, all on this PC. No second recognition pass and no micro QR. |
 | `cleaningMode` | Cleaning mode | ✅ Ported | M9 | Ctrl+Alt+Delete cannot be blocked from a program, so it still works while the keyboard is locked. |
-| `mediaTools` | Media tools | 🛠️ Planned | M10 |  |
+| `mediaTools` | Media tools | ✅ Ported | M10 | Compress a video to a size or a quality, turn a clip into a GIF, convert and resize pictures in batches (JPEG, PNG, PDF, and HEIC where Windows has it) with watermarks and saved settings, and read the text out of a picture. Uses Windows' own encoders; HEVC and HEIC appear when this PC has the codec extensions. |
 | `cleaner` | Cleaner | 🛠️ Planned | M11 |  |
 | `uninstaller` | Uninstaller | 🛠️ Planned | M11 |  |
 | `homebrew` | Package manager | 🛠️ Planned | M11 | Homebrew becomes winget on Windows. |

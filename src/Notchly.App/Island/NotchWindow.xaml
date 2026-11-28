@@ -680,6 +680,14 @@
                                           VerticalScrollBarVisibility="Disabled" Focusable="False">
                                 <WrapPanel x:Name="FilesTiles" Orientation="Vertical" Margin="4" />
                             </ScrollViewer>
+                            <!-- Media drop area (upstream's second drop target on the Files page): shown while pictures or a video are dragged over. -->
+                            <Border x:Name="FilesMediaDrop" Grid.Row="2" Width="170" HorizontalAlignment="Right" Visibility="Collapsed" IsHitTestVisible="False"
+                                    CornerRadius="16" BorderBrush="#40FFFFFF" BorderThickness="1" Background="#CC202024">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xEB9F;" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center" Foreground="White" />
+                                    <TextBlock x:Name="FilesMediaDropText" Text="Compress or convert" FontSize="12" Margin="0,8,0,0" HorizontalAlignment="Center" Foreground="White" />
+                                </StackPanel>
+                            </Border>
                             <Grid x:Name="FilesEmpty" Grid.Row="2" Visibility="Collapsed">
                                 <Rectangle RadiusX="20" RadiusY="20" Stroke="#2EFFFFFF" StrokeThickness="0.75" StrokeDashArray="4 5" />
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">

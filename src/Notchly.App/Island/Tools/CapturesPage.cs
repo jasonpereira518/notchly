@@ -85,6 +85,7 @@ internal sealed class CapturesPage : IDisposable
         Tile("Record", "", AppFeature.ScreenRecorder, () => Service<Recorder.ScreenRecorderService>(AppFeature.ScreenRecorder)?.Toggle());
         Tile("Copy text", "", AppFeature.ScreenOCR, () => Service<ScreenTextService>(AppFeature.ScreenOCR)?.Capture());
         Tile("Color", "", AppFeature.ColorPicker, () => Service<ColorPickerService>(AppFeature.ColorPicker)?.Pick());
+        Tile("Media", "", AppFeature.MediaTools, () => Service<MediaTools.MediaToolsService>(AppFeature.MediaTools)?.Open());
 
         _recent.Children.Clear();
         var service = Service<ScreenshotService>(AppFeature.Screenshot);

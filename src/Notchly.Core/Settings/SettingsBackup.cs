@@ -3,6 +3,7 @@
 // backup and which imported values are accepted. The file is JSON instead of a plist.
 using System.Text.Json;
 using Notchly.Core.Capture;
+using Notchly.Core.Media;
 using Notchly.Core.Recorder;
 using System.Text.Json.Nodes;
 
@@ -39,6 +40,8 @@ public static class SettingsBackup
         DefaultsKey.ScreenshotLastRegion, DefaultsKey.ScreenshotFileNumberNext, DefaultsKey.ScreenshotSaveFolder,
         // The recorder's folder and microphone name things on this machine.
         DefaultsKey.RecorderSaveFolder, DefaultsKey.RecorderMicrophoneDevice,
+        // A watermark logo is a file on this machine.
+        DefaultsKey.MediaImageWatermarkLogoPath,
     };
 
     public static string Export(SettingsStore store)
@@ -73,6 +76,8 @@ public static class SettingsBackup
             DefaultsKey.ScreenshotBackdropPresets => BackdropPortability.PortablePresets(raw),
             // A saved look's pictures are private files on this PC: the backup keeps the looks only.
             DefaultsKey.RecorderEditorPresets => RecorderPresetPortability.PortablePresets(raw),
+            // A saved image profile's logo is a file on this PC: the backup keeps the profile without it.
+            DefaultsKey.MediaImageProfiles => MediaProfilePortability.PortableProfiles(raw),
             _ => node,
         };
     }
@@ -88,6 +93,7 @@ public static class SettingsBackup
             DefaultsKey.ScreenshotBackdropStyle => BackdropPortability.RestoredStyle(raw, local),
             DefaultsKey.ScreenshotBackdropPresets => BackdropPortability.RestoredPresets(raw, local),
             DefaultsKey.RecorderEditorPresets => RecorderPresetPortability.RestoredPresets(raw, local),
+            DefaultsKey.MediaImageProfiles => MediaProfilePortability.RestoredProfiles(raw, local),
             _ => node,
         };
     }

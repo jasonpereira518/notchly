@@ -48,6 +48,19 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        try { Start(e); }
+        catch (Exception ex)
+        {
+            // Left running, a failed start would hold the single-instance lock with no window or tray,
+            // and every later launch would hand its request to that empty process.
+            Log.Fatal(ex, "{App} could not start", AppIdentity.Name);
+            Log.CloseAndFlush();
+            Shutdown(1);
+        }
+    }
+
+    private void Start(StartupEventArgs e)
+    {
         Directory.CreateDirectory(AppIdentity.LogDirectory);
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Debug()
@@ -55,6 +68,10 @@ public partial class App : Application
                           retainedFileCountLimit: 7)
             .CreateLogger();
         DispatcherUnhandledException += OnUnhandledException;
+        // Timers, hooks and worker threads have no dispatcher to catch their exceptions: log them
+        // (a terminating one still ends the process, but leaves its cause in the log).
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Fatal(args.ExceptionObject as Exception, "Unhandled exception on a background thread");
+        TaskScheduler.UnobservedTaskException += (_, args) => { Log.Warning(args.Exception, "Unobserved task exception"); args.SetObserved(); };
 
         var background = e.Args.Contains("--background");
         _instance = SingleInstance.TryAcquire();
@@ -63,7 +80,9 @@ public partial class App : Application
             // Launching again opens Settings in the running Notchly, as reopening the Mac app does; an import
             // goes to the running Notchly, which owns the settings file.
             var import = Array.IndexOf(e.Args, "--import-settings");
+            var export = Array.IndexOf(e.Args, "--export-settings");
             SingleInstance.SendToRunningInstance(import >= 0 && import + 1 < e.Args.Length ? "import " + Path.GetFullPath(e.Args[import + 1])
+                : export >= 0 && export + 1 < e.Args.Length ? "export " + Path.GetFullPath(e.Args[export + 1])
                 : e.Args.Contains("--toggle-island") ? "island" : background ? "noop" : "settings");
             Shutdown();
             return;
@@ -188,6 +207,13 @@ public partial class App : Application
         {
             case "settings": ShowSettings(SettingsPage.General); break;
             case "island": Features.Get<IslandService>(AppFeature.Notch)?.Toggle(); break;
+            case var export when export.StartsWith("export ", StringComparison.Ordinal):
+                try { File.WriteAllText(export["export ".Length..], SettingsBackup.Export(Settings)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warning(ex, "Settings export failed");
+                }
+                break;
             case var import when import.StartsWith("import ", StringComparison.Ordinal):
                 try
                 {
@@ -329,19 +355,13 @@ public partial class App : Application
     {
         try
         {
-            Features?.Dispose();
-            _shelf?.Dispose();
-            ClipboardWatch?.Dispose();
-            TrayReadouts?.Dispose();
-            MonitorAlerts?.Dispose();
-            Monitor?.Dispose();
-            Tray?.Dispose();
-            Scroll?.Dispose();
-            Passwords?.Dispose();
-            InputGate?.Dispose();
-            Hotkeys?.Dispose();
-            Input?.Dispose();
-            Settings?.Dispose();
+            // One service failing to stop must not skip the rest, above all the settings' final write.
+            foreach (var service in new IDisposable?[] { Features, _shelf, ClipboardWatch, TrayReadouts, MonitorAlerts, Monitor, Tray, Scroll,
+                                                         Passwords, InputGate, Hotkeys, Input, Settings })
+            {
+                try { service?.Dispose(); }
+                catch (Exception ex) { Log.Warning(ex, "{Service} failed to stop", service?.GetType().Name); }
+            }
         }
         finally
         {

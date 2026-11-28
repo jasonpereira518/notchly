@@ -39,6 +39,9 @@ public sealed class TrayReadoutService(App app) : IDisposable
         (DefaultsKey.MenuBarPeripheralBattery, "peripheralBattery", AppFeature.MonitorPower), (DefaultsKey.MenuBarNetwork, "network", AppFeature.MonitorNetwork),
         (DefaultsKey.MenuBarDiskUsage, "diskUsage", AppFeature.MonitorDisk), (DefaultsKey.MenuBarDiskActivity, "diskActivity", AppFeature.MonitorDisk),
         (DefaultsKey.MenuBarConnectedDevices, "connectedDevices", AppFeature.ConnectedDevices),
+        // What only the elevated helper reads.
+        (DefaultsKey.MenuBarCPUTemperature, "cpuTemperature", AppFeature.MonitorCPU), (DefaultsKey.MenuBarGPUTemperature, "gpuTemperature", AppFeature.MonitorGPU),
+        (DefaultsKey.MenuBarPower, "power", AppFeature.MonitorPower), (DefaultsKey.MenuBarFanSpeed, "fanSpeed", AppFeature.MonitorCPU),
     ];
 
     /// <summary>The metrics to show, in the person's order, for features that are installed.</summary>
@@ -141,9 +144,24 @@ public sealed class TrayReadoutService(App app) : IDisposable
                 var lowest = s.Peripherals.MinBy(p => p.Percent ?? 100)!;
                 return new Shown(metric, $"{lowest.Percent}", (lowest.Percent <= 10 ? "Red" : lowest.Percent <= 20 ? "Amber" : "Normal") + "|" + (lowest.Percent ?? 0) / 100.0);
             case "connectedDevices": return new Shown(metric, s.Devices.Count.ToString(), "Normal|0");
+            case "cpuTemperature" when s.CpuTemperature is { } cpuTemp: return Temperature(metric, cpuTemp);
+            case "gpuTemperature" when s.GpuTemperature is { } gpuTemp: return Temperature(metric, gpuTemp);
+            case "power" when ChipWatts(s) is { } watts: return new Shown(metric, $"{watts:0}W", "Normal|0");
+            case "fanSpeed" when s.Fans is { Count: > 0 } fans: return new Shown(metric, TemperatureSupport.FanText(fans.Max(f => f.Rpm)), "Normal|0");
         }
         return null;
     }
+
+    private Shown Temperature(string metric, double celsius)
+    {
+        var unit = TemperatureSupport.ParseUnit(Settings.GetString(DefaultsKey.TemperatureUnit));
+        var level = TemperatureSupport.Level(celsius);
+        return new Shown(metric, $"{Math.Round(TemperatureSupport.Convert(celsius, unit)):0}", level + "|" + Math.Clamp(celsius / 110.0, 0, 1));
+    }
+
+    /// <summary>Processor plus graphics watts, from the helper's power readings; null when it reports none.</summary>
+    private static double? ChipWatts(SystemSnapshot s) =>
+        s.ChipWatts is { } power && (power.PackageMilliwatts ?? 0) + (power.GraphicsMilliwatts ?? 0) is var total and > 0 ? total / 1000.0 : null;
 
     private static string Number(double percent) => ((int)Math.Round(Math.Clamp(percent, 0, 100), MidpointRounding.AwayFromZero)).ToString();
 

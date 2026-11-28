@@ -10,6 +10,7 @@ using System.Windows.Media;
 using Notchly.App.Monitor;
 using Notchly.App.Platform.Monitor;
 using Notchly.Core.Features;
+using Notchly.Core.Helper;
 using Notchly.Core.Monitor;
 using Notchly.Core.Settings;
 using Wpf.Ui.Controls;
@@ -118,6 +119,8 @@ internal sealed class PanelMonitor
                 MonitorText.MemoryFraction(memory, _settings), monitor.History(monitor.Memory), 1, _settings.GetBool(DefaultsKey.MonitorGraphMemory), ProcessKind.Memory);
             if (_open.Contains(ProcessKind.Memory)) yield return TopApps(s, ProcessKind.Memory, p => MetricFormat.Bytes((ulong)p.Value));
         }
+        if ((Installed(AppFeature.MonitorCPU) || Installed(AppFeature.MonitorGPU)) && _settings.GetBool(DefaultsKey.MonitorSysTemps))
+            foreach (var row in HelperHeatRows(s)) yield return row;
         if (_settings.GetBool(DefaultsKey.MonitorSysUptime)) yield return TextRow("Uptime", MetricFormat.Uptime(s.UptimeSeconds));
         if (Installed(AppFeature.ConnectedDevices) && _settings.GetBool(DefaultsKey.MonitorSysConnectedDevices))
         {
@@ -127,6 +130,18 @@ internal sealed class PanelMonitor
             if (_devicesOpen)
                 foreach (var device in s.Devices) yield return TextRow("   " + (device.Name.Length > 0 ? device.Name : "USB device"), device.Vendor ?? "");
         }
+    }
+
+    /// <summary>Temperatures and fan speeds, which only the elevated helper can read; without it one line says why they are missing.</summary>
+    private IEnumerable<FrameworkElement> HelperHeatRows(SystemSnapshot s)
+    {
+        var unit = TemperatureSupport.ParseUnit(_settings.GetString(DefaultsKey.TemperatureUnit));
+        var any = false;
+        if (Installed(AppFeature.MonitorCPU) && s.CpuTemperature is { } cpu) { any = true; yield return TextRow("Processor temperature", TemperatureSupport.Format(cpu, unit)); }
+        if (Installed(AppFeature.MonitorGPU) && s.GpuTemperature is { } gpu) { any = true; yield return TextRow("Graphics temperature", TemperatureSupport.Format(gpu, unit)); }
+        if (s.Fans is { Count: > 0 } fans)
+            foreach (var fan in fans) { any = true; yield return TextRow(fan.Name.Length > 0 ? fan.Name : $"Fan {fan.Index + 1}", $"{fan.Rpm:N0} rpm"); }
+        if (!any) yield return TextRow("Temperatures and fans", HelperClientPolicy.MissingHint(s.HelperState));
     }
 
     private IEnumerable<FrameworkElement> NetworkRows(SystemMonitor monitor, SystemSnapshot s)
@@ -147,6 +162,16 @@ internal sealed class PanelMonitor
         }
         if (_settings.GetBool(DefaultsKey.MonitorNetAddresses))
             foreach (var address in s.Addresses) yield return TextRow(address.Adapter, address.Address);
+        if (_settings.GetBool(DefaultsKey.MonitorNetApps))
+        {
+            if (s.ProcessTraffic is { Count: > 0 } apps)
+            {
+                yield return TextRow("Apps now", "↓  ↑");
+                foreach (var app in apps.Take(6))
+                    yield return TextRow("   " + app.Name, $"{MetricFormat.NetworkRateCompact(app.DownBytesPerSecond, inBits)}  {MetricFormat.NetworkRateCompact(app.UpBytesPerSecond, inBits)}");
+            }
+            else yield return TextRow("Apps now", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState) : "Quiet");
+        }
         if (_settings.GetBool(DefaultsKey.MonitorNetTest)) yield return SpeedTestRow(monitor);
     }
 
@@ -202,6 +227,13 @@ internal sealed class PanelMonitor
             yield return UsageRow("Battery  ·  " + MonitorText.BatteryState(power), $"{power.Percent}%", power.Percent / 100.0, _monitor!.History(_monitor.Battery), 1, _settings.GetBool(DefaultsKey.MonitorGraphBattery), null, lowIsBad: true);
         var (flow, detail) = MonitorText.PowerCard(power);
         yield return TextRow("Power", detail is null ? flow : $"{flow} {detail}");
+        if ((_settings.GetBool(DefaultsKey.MonitorPwrSystem) || _settings.GetBool(DefaultsKey.MonitorPwrAdapter)) && s.ChipWatts is { } chip)
+        {
+            if (chip.PackageMilliwatts is { } package) yield return TextRow("Processor power", $"{package / 1000.0:0.0} W");
+            if (chip.GraphicsMilliwatts is { } graphics) yield return TextRow("Graphics power", $"{graphics / 1000.0:0.0} W");
+            if (chip.SystemMilliwatts is { } system) yield return TextRow("System power", $"{system / 1000.0:0.0} W");
+            if (chip.AdapterMilliwatts is { } adapter) yield return TextRow("Adapter power", $"{adapter / 1000.0:0.0} W");
+        }
         if (_settings.GetBool(DefaultsKey.MonitorPwrTimeRemaining) && MonitorText.RemainingText(power) is { } left) yield return TextRow("Time remaining", left);
         if (_settings.GetBool(DefaultsKey.MonitorPwrHealth) && power.HealthPercent is { } health) yield return TextRow("Battery health", $"{health}%" + (power.CycleCount is { } cycles ? $"  ·  {cycles} cycles" : ""));
         if (_settings.GetBool(DefaultsKey.MonitorPwrPeripherals))

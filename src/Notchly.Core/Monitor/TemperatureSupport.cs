@@ -58,6 +58,12 @@ public static class TemperatureSupport
         return list.Count == 0 ? null : list.Max(s => s.Celsius);
     }
 
+    /// <summary>How a chip temperature reads at a glance: from 75 °C it is warm, from 90 °C hot.</summary>
+    public static UsageLevel Level(double celsius) => celsius >= 90 ? UsageLevel.Critical : celsius >= 75 ? UsageLevel.Elevated : UsageLevel.Normal;
+
+    /// <summary>A fan speed in compact form: "3200" as "3.2k", under a thousand as is, zero as "0".</summary>
+    public static string FanText(int rpm) => rpm >= 1000 ? $"{rpm / 1000.0:0.#}k" : rpm.ToString();
+
     /// <summary>The temperature alert: sustained above the limit, like the CPU load one.</summary>
     public static bool OverLimit(double? cpuCelsius, int thresholdCelsius) => cpuCelsius is { } value && value >= thresholdCelsius;
 }

@@ -49,9 +49,9 @@ public sealed record SensorReading(string Name, string Kind, double Value);
 public sealed record FanReading(int Index, string Name, int Rpm);
 
 /// <summary>Milliwatts, where the hardware reports them; null where it does not.</summary>
-public sealed record PowerReading(int? PackageMilliwatts, int? CoresMilliwatts, int? GraphicsMilliwatts, int? SystemMilliwatts, int? AdapterMilliwatts);
+public sealed record PowerDraw(int? PackageMilliwatts, int? CoresMilliwatts, int? GraphicsMilliwatts, int? SystemMilliwatts, int? AdapterMilliwatts);
 
-public sealed record ReadingsPush(long Sequence, double Timestamp, IReadOnlyList<SensorReading> Temperatures, IReadOnlyList<FanReading> Fans, PowerReading? Power);
+public sealed record ReadingsPush(long Sequence, double Timestamp, IReadOnlyList<SensorReading> Temperatures, IReadOnlyList<FanReading> Fans, PowerDraw? Power);
 
 public sealed record ProcessTraffic(int ProcessId, string Name, long DownBytesPerSecond, long UpBytesPerSecond);
 
@@ -123,7 +123,7 @@ public static class HelperProtocol
             .Take(MaximumSensors).ToList();
         var fans = (push.Fans ?? []).Where(f => f is not null && f.Index is >= 0 and < MaximumFans && f.Rpm is >= 0 and <= MaximumRpm)
             .Select(f => new FanReading(f.Index, CleanName(f.Name), f.Rpm)).GroupBy(f => f.Index).Select(g => g.First()).Take(MaximumFans).ToList();
-        PowerReading? power = push.Power is null ? null : new PowerReading(
+        PowerDraw? power = push.Power is null ? null : new PowerDraw(
             Milliwatts(push.Power.PackageMilliwatts), Milliwatts(push.Power.CoresMilliwatts), Milliwatts(push.Power.GraphicsMilliwatts),
             Milliwatts(push.Power.SystemMilliwatts), Milliwatts(push.Power.AdapterMilliwatts));
         return new ReadingsPush(push.Sequence, double.IsFinite(push.Timestamp) ? push.Timestamp : 0, sensors, fans, power);

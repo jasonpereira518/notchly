@@ -141,7 +141,7 @@ public class HelperProtocolTests
             [new SensorReading("  CPU Package\u0007 ", "cpuPackage", 61.5), new SensorReading("Broken", "board", double.PositiveInfinity), new SensorReading("", "board", 40),
              new SensorReading(new string('n', 200), "board", 33)],
             [new FanReading(0, "CPU fan", 3200), new FanReading(0, "duplicate", 100), new FanReading(1, "Bad", 99_999), new FanReading(9, "Out of range", 1000), new FanReading(2, "GPU fan", 0)],
-            new PowerReading(45_000, -5, 2_000_000, 80_000, null));
+            new PowerDraw(45_000, -5, 2_000_000, 80_000, null));
         var clean = HelperProtocol.Sanitize(dirty);
         Assert.Equal(0, clean.Timestamp);
         Assert.Equal(["CPU Package", new string('n', 64)], clean.Temperatures.Select(t => t.Name));

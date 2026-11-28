@@ -36,6 +36,9 @@ public sealed class ShelfTilesView(ShelfService shelf, SettingsStore settings, F
 
     public event Action? InteractionChanged;
 
+    /// <summary>A tile's context menu opened (true) or closed (false); the island holds itself open while it is up.</summary>
+    public event Action<bool>? MenuOpenChanged;
+
     private void SetInteracting(bool value)
     {
         if (Interacting == value) return;
@@ -250,8 +253,8 @@ public sealed class ShelfTilesView(ShelfService shelf, SettingsStore settings, F
         menu.Items.Add(new Separator());
         Item("Remove", () => _shelf.Remove(targets.Select(t => t.Id).ToList()));
         menu.PlacementTarget = tile;
-        menu.Opened += (_, _) => SetInteracting(true);
-        menu.Closed += (_, _) => SetInteracting(false);
+        menu.Opened += (_, _) => { SetInteracting(true); MenuOpenChanged?.Invoke(true); };
+        menu.Closed += (_, _) => { SetInteracting(false); MenuOpenChanged?.Invoke(false); };
         menu.IsOpen = true;
     }
 }

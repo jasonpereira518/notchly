@@ -266,4 +266,16 @@ public class CalendarTests
         Assert.Equal(new[] { "Trip", "Lecture" }, week.OrderBy(e => e.Start).Select(e => e.Title));
         Assert.Null(IcsReader.Parse("this is not a calendar"));
     }
+
+    [Fact]
+    public void ARangeEndingAtAMidnightAClockChangeSkipsStillReads()
+    {
+        TimeZoneInfo cuba;
+        try { cuba = TimeZoneInfo.FindSystemTimeZoneById("Cuba Standard Time"); }
+        catch (TimeZoneNotFoundException) { return; }
+        var calendar = IcsReader.Parse(Feed.Replace("\n", "\r\n"))!;
+        // Cuba's clocks skip midnight on 8 March 2026: 00:00 does not exist there that day.
+        var events = IcsReader.Occurrences(calendar, new DateInterval(new DateTime(2026, 3, 1), new DateTime(2026, 3, 8)), Classes, cuba);
+        Assert.NotNull(events);
+    }
 }

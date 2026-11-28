@@ -34,6 +34,8 @@ public sealed class ForegroundWatcher : IDisposable
 public static class FullscreenDetector
 {
     private static readonly int OwnProcessId = Environment.ProcessId;
+    private const int GwlStyle = -16;
+    private const long WsCaption = 0x00C00000;
 
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
@@ -60,6 +62,8 @@ public static class FullscreenDetector
         if (pid == OwnProcessId || !IsWindowVisible(foreground) || IsCloaked(foreground)) return false;
         if (ShellClasses.Contains(ClassName(foreground))) return false;
         if (!GetWindowRect(foreground, out var rect)) return false;
+        // A maximized window with its title bar, on an auto-hide taskbar, also fills the display: that is not full screen.
+        if (IsZoomed(foreground) && (GetWindowLongPtr(foreground, GwlStyle).ToInt64() & WsCaption) == WsCaption) return false;
         var monitor = display.Bounds;
         return rect.Left <= monitor.Left && rect.Top <= monitor.Top && rect.Right >= monitor.Right && rect.Bottom >= monitor.Bottom;
     }

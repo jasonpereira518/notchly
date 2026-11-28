@@ -38,6 +38,16 @@ public class ShellTests
     }
 
     [Fact]
+    public void TheWindowsPresetInstallsTheSwitcherButLeavesItOff()
+    {
+        var store = NewStore();
+        store.Apply(FeaturePreset.Windows);
+        Assert.True(store.IsAvailable(AppFeature.Switcher));
+        Assert.False(store.GetBool(DefaultsKey.SwitcherEnabled));
+        Assert.All(FeaturePreset.Windows.EnableKeys(), key => Assert.True(store.IsRegistered(key)));
+    }
+
+    [Fact]
     public void OnlyPortedFeaturesInstallAndNativeOnesNeverDo()
     {
         var store = NewStore();

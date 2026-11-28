@@ -40,13 +40,21 @@ public static class IcsReader
     public static string? CalendarName(IcalCalendar calendar) =>
         calendar.Properties["X-WR-CALNAME"]?.Value?.ToString()?.Trim() is { Length: > 0 } name ? name : null;
 
+    /// <summary>A wall time as UTC; a time a clock change skips (midnight in some zones) moves on to the first moment that exists.</summary>
+    private static DateTime ToUtc(DateTime wall, TimeZoneInfo zone)
+    {
+        var local = DateTime.SpecifyKind(wall, DateTimeKind.Unspecified);
+        for (var step = 0; zone.IsInvalidTime(local) && step < 240; step++) local = local.AddMinutes(1);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
     /// <summary>The occurrences that overlap <paramref name="interval"/>, in <paramref name="zone"/>'s wall time.</summary>
     public static IReadOnlyList<CalendarEvent> Occurrences(IcalCalendar calendar, DateInterval interval, CalendarFeed feed,
                                                            TimeZoneInfo? zone = null)
     {
         zone ??= TimeZoneInfo.Local;
-        var from = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(interval.Start - LongestReach, DateTimeKind.Unspecified), zone);
-        var until = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(interval.End, DateTimeKind.Unspecified), zone);
+        var from = ToUtc(interval.Start - LongestReach, zone);
+        var until = ToUtc(interval.End, zone);
         var events = new List<CalendarEvent>();
         try
         {

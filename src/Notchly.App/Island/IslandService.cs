@@ -144,6 +144,7 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     private NotchGeometry? _geometry;
     private string _placementKey = "";
 
+    private IntPtr _previousForeground;
     private bool _running, _expanded, _openedByHover, _focusTaken, _inside, _hoverEmphasized, _hiddenInFullscreen;
     private bool _updatingControls, _seeking;
     /// <summary>Where a scrub let go, shown until the player reports its new position.</summary>
@@ -268,6 +269,7 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         window.Surface.AllowDrop = true;
         window.Surface.DragEnter += OnDragOver;
         window.Surface.DragOver += OnDragOver;
+        window.Surface.DragLeave += OnDragLeave;
         window.Surface.Drop += OnDrop;
         _lyrics.Changed += RenderLyrics;
         _ = _media.StartAsync();
@@ -300,7 +302,7 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         _pollTimer = NewTimer(CheckFullscreen, TimeSpan.FromSeconds(1));
         _tickTimer = NewTimer(OnTick, TimeSpan.FromMilliseconds(250));
         // Apps change colour without changing focus (a theme, a tab): read the top again now and then.
-        _tintTimer = NewTimer(UpdateTint, TimeSpan.FromSeconds(2));
+        _tintTimer = NewTimer(() => { FollowPointer(); UpdateTint(); }, TimeSpan.FromSeconds(2));
         _tintTimer.Start();
         _barsTimer = NewTimer(OnBars, TimeSpan.FromMilliseconds(33));
         _lyricsTimer = NewTimer(OnLyricsTimer);
@@ -369,6 +371,14 @@ public sealed class IslandService : IFeatureService, IMascotIsland
     }
 
     // MARK: Settings
+
+    /// <summary>"Follow the pointer": the island moves to the display the pointer has gone to, while it is closed.</summary>
+    private void FollowPointer()
+    {
+        if (!_running || _expanded || _window is null || _display is not { } current) return;
+        if (NotchEnum.Parse(_settings.GetString(DefaultsKey.NotchDisplay), NotchDisplay.Automatic) != NotchDisplay.Pointer) return;
+        if (Displays.Choose(NotchDisplay.Pointer) is { } target && target.DeviceName != current.DeviceName) ApplySettings();
+    }
 
     private void ApplySettings()
     {
@@ -935,6 +945,9 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         if (takeFocus)
         {
             _focusTaken = true;
+            // Remembered so that closing the island gives the keyboard back to the app it came from.
+            var before = Native.GetForegroundWindow();
+            _previousForeground = before != _window.Handle ? before : IntPtr.Zero;
             _window.TakeFocus();
         }
         Refresh();
@@ -974,6 +987,10 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         {
             _focusTaken = false;
             _window.SetActivatable(false);
+            // Still in front when it closes (Esc, a gesture): hand focus back rather than leave it on a closed island.
+            if (Native.GetForegroundWindow() == _window.Handle && _previousForeground != IntPtr.Zero && Native.IsWindow(_previousForeground))
+                Native.SetForegroundWindow(_previousForeground);
+            _previousForeground = IntPtr.Zero;
         }
         _hoverState.Close(_inside);
         if (_downloadsPage is not null) _downloadsPage.Visible = false;
@@ -2097,12 +2114,28 @@ public sealed class IslandService : IFeatureService, IMascotIsland
         if (!_expanded && !_dragPlaceholder) { _dragPlaceholder = true; Refresh(); }
     }
 
+    /// <summary>
+    /// A drag that leaves without dropping takes the drop target away. With drag-reveal on, its own hook and
+    /// timer do this; without it nothing else would.
+    /// </summary>
+    private void OnDragLeave(object sender, DragEventArgs e)
+    {
+        if (RevealEnabled || !_dragPlaceholder) return;
+        _dragPlaceholder = false;
+        Refresh();
+    }
+
     /// <summary>An accepted drop adds to the shelf, clears the placeholder and opens Files without focus.</summary>
     private void OnDrop(object sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable) return;
-        var added = _shelf.AddDrop(e.Data);
+        if (_files?.DraggingOut == true || _shelf is null || !FilesAvailable) { _dragPlaceholder = false; return; }
+        var added = default(Notchly.Core.Shelf.ShelfItem);
+        try { added = _shelf.AddDrop(e.Data); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "A drop could not be added to the shelf");
+        }
         _dragPlaceholder = false;
         _revealTimer?.Stop();
         if (added is not null)

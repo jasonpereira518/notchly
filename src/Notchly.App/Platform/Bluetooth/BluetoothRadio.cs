@@ -37,9 +37,11 @@ public static class BluetoothRadio
     }
 
     /// <summary>Blocking forms for the sleep and wake callbacks, which cannot await. Gives up after the timeout.</summary>
-    public static bool? IsOn(TimeSpan timeout) => Wait(IsOnAsync(), timeout, null);
+    // Run on the thread pool: awaited from the UI thread, the radio's calls would queue their continuations behind the
+    // very thread that is waiting for them, and always run out the timeout.
+    public static bool? IsOn(TimeSpan timeout) => Wait(Task.Run(IsOnAsync), timeout, null);
 
-    public static bool Set(bool on, TimeSpan timeout) => Wait(SetAsync(on), timeout, false);
+    public static bool Set(bool on, TimeSpan timeout) => Wait(Task.Run(() => SetAsync(on)), timeout, false);
 
     private static T Wait<T>(Task<T> task, TimeSpan timeout, T fallback)
     {

@@ -226,6 +226,9 @@ public sealed class DownloadsPage
         if (!DownloadService.UsesDefaultFolder(_settings)) Item("Use Downloads folder", () => DownloadService.UseDownloadsFolder(_settings));
         menu.PlacementTarget = _window.DownloadsFolder;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        // The menu lives outside the island: it must not close under it.
+        _setModal(true);
+        menu.Closed += (_, _) => _setModal(false);
         menu.IsOpen = true;
     }
 

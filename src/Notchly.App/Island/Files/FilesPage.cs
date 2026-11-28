@@ -49,6 +49,7 @@ public sealed class FilesPage
             window.FilesScroller.ScrollToHorizontalOffset(window.FilesScroller.HorizontalOffset - e.Delta);
             e.Handled = true;
         };
+        _tiles.MenuOpenChanged += open => _setModal(open);
         shelf.Changed += Render;
     }
 

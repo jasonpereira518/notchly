@@ -2,7 +2,7 @@
 
 Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate whenever a feature's status changes.
 
-**64 ported**, 5 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
+**68 ported**, 1 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
 
 ## Windows & Taskbar
 
@@ -79,10 +79,10 @@ Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate wheneve
 | `screenOCR` | Copy text from screen | ✅ Ported | M9 | Text is read by Windows' own engine and codes by ZXing.Net, all on this PC. No second recognition pass and no micro QR. |
 | `cleaningMode` | Cleaning mode | ✅ Ported | M9 | Ctrl+Alt+Delete cannot be blocked from a program, so it still works while the keyboard is locked. |
 | `mediaTools` | Media tools | ✅ Ported | M10 | Compress a video to a size or a quality, turn a clip into a GIF, convert and resize pictures in batches (JPEG, PNG, PDF, and HEIC where Windows has it) with watermarks and saved settings, and read the text out of a picture. Uses Windows' own encoders; HEVC and HEIC appear when this PC has the codec extensions. |
-| `cleaner` | Cleaner | 🛠️ Planned | M11 |  |
-| `uninstaller` | Uninstaller | 🛠️ Planned | M11 |  |
-| `homebrew` | Package manager | 🛠️ Planned | M11 | Homebrew becomes winget on Windows. |
-| `appUpdates` | App updates | 🛠️ Planned | M11 |  |
+| `cleaner` | Cleaner | ✅ Ported | M11 | Finds caches, logs, forgotten leftovers of packaged apps, start-up entries that go nowhere, developer caches, the Recycle Bin, old device backups and old screenshots, shows them for review and cleans what stays ticked, now or on a schedule. Also holds the WhatsApp downloads manager. Places that need administrator rights are left alone. |
+| `uninstaller` | Uninstaller | ✅ Ported | M11 | Lists installed programs and Store apps, runs the program's own uninstaller (or winget's), then shows what it left in AppData, ProgramData, the Start menu, the registry and scheduled tasks, ticking only exact matches. Can offer a leftover check after a program is removed elsewhere. |
+| `homebrew` | Package manager | ✅ Ported | M11 | Homebrew becomes winget on Windows: installed packages and updates, search across winget and the Store, install, update and remove with a live card and log. |
+| `appUpdates` | App updates | ✅ Ported | M11 | One list of programs with a newer version in winget or the Store, with skip-this-version and stop-checking rules, a daily or weekly background check and a notice for new findings. |
 | `screenshot` | Screenshot | ✅ Ported | M10 | Area, window, full screen and scrolling capture with an editor, pin, history and backdrop. Off until you turn its shortcuts on (Ctrl+Alt+Win+4 area, 3 full screen). No upload links and no HEIC. |
 | `cameraPreview` | Camera preview | ✅ Ported | M3 | The floating mirror opens from a shortcut or Settings; the island page is the same camera. |
 | `radialMenu` | Radial menu | ✅ Ported | M9 | Hold the Forward mouse button (or Ctrl+Alt+Win+Space), move toward a slice and let go. Off until turned on. No Now Playing slice, no trackpad tap. |

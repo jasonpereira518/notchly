@@ -200,6 +200,14 @@ public static class Defaults
         [DefaultsKey.MonitorAlertBatteryTemperature] = false,
         [DefaultsKey.MonitorAlertBatteryTemperatureThreshold] = 40,
         [DefaultsKey.FanControlHelperVersion] = 0,
+        // Fan control (M12b, upstream names and defaults)
+        [DefaultsKey.PanelShowFanControl] = true,
+        [DefaultsKey.FanControlMode] = "system",
+        [DefaultsKey.FanControlCoolingLevel] = Fans.FanControlPolicy.DefaultCoolingLevel,
+        [DefaultsKey.FanControlCurves] = Fans.FanControlConfiguration.DefaultCurvesStorage,
+        [DefaultsKey.FanControlResume] = false,
+        [DefaultsKey.FanControlResumeConfiguration] = "",
+        [DefaultsKey.FanControlRecoveryNeeded] = false,
         [DefaultsKey.NotchEnabled] = false,
 
         // Shape and placement

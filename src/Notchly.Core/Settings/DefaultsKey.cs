@@ -409,6 +409,19 @@ public static class DefaultsKey
     /// <summary>The protocol version of the helper this PC last talked to; machine state.</summary>
     public const string FanControlHelperVersion = "fanControlHelperVersion";
 
+    // Fan control (M12b)
+    public const string PanelShowFanControl = "panelShowFanControl";
+    public const string FanControlMode = "fanControlMode";
+    public const string FanControlCoolingLevel = "fanControlCoolingLevel";
+    public const string FanControlCurves = "fanControlCurves";
+    public const string FanControlResume = "fanControlResume";
+    /// <summary>The manual speed or curve to bring back after a restart or wake; machine state.</summary>
+    public const string FanControlResumeConfiguration = "fanControlResumeConfiguration";
+    /// <summary>Set while the app may have left the fans in its own control; machine state, a crash guard.</summary>
+    public const string FanControlRecoveryNeeded = "fanControlRecoveryNeeded";
+    /// <summary>Upstream's old name for <see cref="PanelShowFanControl"/>; kept so a backup that has it round-trips.</summary>
+    public const string MonitorShowFanControlBeta = "monitorShowFanControlBeta";
+
     // Startup (M6)
     /// <summary>Windows-only: the logon task that starts Notchly with administrator rights; machine state.</summary>
     public const string RunElevatedAtLogin = "runElevatedAtLogin";

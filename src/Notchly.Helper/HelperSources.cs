@@ -9,7 +9,7 @@ internal sealed class HardwareReadingsSource : IReadingsSource, IDisposable
     private readonly LibreSensorSource _sensors = new();
     private readonly ProcessNetworkTrace _network = new();
 
-    public HelperChannel Available => HelperChannel.Temperatures | HelperChannel.Fans | HelperChannel.Power
+    public HelperChannel Available => HelperChannel.Temperatures | HelperChannel.Fans | HelperChannel.Power | HelperChannel.Graphics
                                       | (_network.Available ? HelperChannel.ProcessNetwork : HelperChannel.None);
 
     public bool HasFanControl => false;
@@ -17,7 +17,7 @@ internal sealed class HardwareReadingsSource : IReadingsSource, IDisposable
     public IDisposable Subscribe(HelperChannel channels)
     {
         var leases = new List<IDisposable>();
-        if ((channels & (HelperChannel.Temperatures | HelperChannel.Fans | HelperChannel.Power)) != 0) leases.Add(_sensors.Acquire());
+        if ((channels & (HelperChannel.Temperatures | HelperChannel.Fans | HelperChannel.Power)) != 0) leases.Add(_sensors.Acquire(graphics: channels.HasFlag(HelperChannel.Graphics)));
         if (channels.HasFlag(HelperChannel.ProcessNetwork)) leases.Add(_network.Acquire());
         return new Leases(leases);
     }

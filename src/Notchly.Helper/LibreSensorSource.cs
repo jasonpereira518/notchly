@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Windows-only: temperatures, fan speeds and power, read through the LibreHardwareMonitor library (MPL-2.0), which talks to the CPU's
-// registers through the PawnIO driver. The hardware is opened when the first subscriber arrives and closed when the last one leaves, so
-// nothing is polled while the app is not looking. Upstream reads the SMC (SMCKit); this is the Windows counterpart.
+// registers through the PawnIO driver. The hardware is opened when the first subscriber arrives and read only while someone is subscribed.
+// Opening it takes several seconds, so it stays open (unread) for a minute after the last one leaves. Upstream reads the SMC (SMCKit).
 using LibreHardwareMonitor.Hardware;
 using Notchly.Core.Helper;
 using Notchly.Core.Monitor;
@@ -10,34 +10,56 @@ namespace Notchly.Helper;
 
 internal sealed class LibreSensorSource : IDisposable
 {
+    private static readonly TimeSpan Linger = TimeSpan.FromSeconds(60);
+
     private readonly object _gate = new();
     private Computer? _computer;
     private int _users;
+    private int _graphicsUsers;
+    private Timer? _close;
 
     /// <summary>One reference on the hardware; disposing it releases it (and closes the hardware with the last one).</summary>
-    public IDisposable Acquire()
-    {
-        lock (_gate) { _users++; }
-        return new Lease(this);
-    }
-
-    private void Release()
+    public IDisposable Acquire(bool graphics)
     {
         lock (_gate)
         {
+            _users++;
+            if (graphics) _graphicsUsers++;
+            _close?.Dispose();
+            _close = null;
+        }
+        return new Lease(this, graphics);
+    }
+
+    private void Release(bool graphics)
+    {
+        lock (_gate)
+        {
+            if (graphics && _graphicsUsers > 0) _graphicsUsers--;
             if (--_users > 0) return;
             _users = 0;
-            try { _computer?.Close(); }
-            catch (Exception e) { HelperLog.Write("Closing the hardware failed", e); }
-            _computer = null;
             HelperLog.Write("Hardware reading stopped");
+            _close?.Dispose();
+            _close = new Timer(_ => CloseIfUnused(), null, Linger, Timeout.InfiniteTimeSpan);
         }
     }
 
-    private sealed class Lease(LibreSensorSource owner) : IDisposable
+    private void CloseIfUnused()
+    {
+        lock (_gate)
+        {
+            if (_users > 0 || _computer is null) return;
+            try { _computer.Close(); }
+            catch (Exception e) { HelperLog.Write("Closing the hardware failed", e); }
+            _computer = null;
+            HelperLog.Write("Hardware closed");
+        }
+    }
+
+    private sealed class Lease(LibreSensorSource owner, bool graphics) : IDisposable
     {
         private int _released;
-        public void Dispose() { if (Interlocked.Exchange(ref _released, 1) == 0) owner.Release(); }
+        public void Dispose() { if (Interlocked.Exchange(ref _released, 1) == 0) owner.Release(graphics); }
     }
 
     private Computer? Open()
@@ -47,7 +69,7 @@ internal sealed class LibreSensorSource : IDisposable
         {
             var computer = new Computer
             {
-                IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true, IsControllerEnabled = true, IsStorageEnabled = true,
+                IsCpuEnabled = true, IsGpuEnabled = _graphicsUsers > 0, IsMotherboardEnabled = true, IsControllerEnabled = true, IsStorageEnabled = true,
                 IsMemoryEnabled = false, IsNetworkEnabled = false, IsBatteryEnabled = false, IsPsuEnabled = false,
             };
             computer.Open();
@@ -69,12 +91,18 @@ internal sealed class LibreSensorSource : IDisposable
         {
             var computer = Open();
             if (computer is null) return null;
+            // Graphics hardware is added the first time someone asks for it, and skipped while nobody does.
+            if (_graphicsUsers > 0 && !computer.IsGpuEnabled) computer.IsGpuEnabled = true;
             var temperatures = new List<SensorReading>();
             var fans = new List<FanReading>();
             int? package = null, cores = null, graphics = null;
             try
             {
-                foreach (var hardware in computer.Hardware) Visit(hardware, temperatures, fans, ref package, ref cores, ref graphics);
+                foreach (var hardware in computer.Hardware)
+                {
+                    if (_graphicsUsers == 0 && hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel) continue;
+                    Visit(hardware, temperatures, fans, ref package, ref cores, ref graphics);
+                }
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -107,7 +135,8 @@ internal sealed class LibreSensorSource : IDisposable
                         if (sensor.Name.Equals("CPU Package", StringComparison.OrdinalIgnoreCase)) package = milliwatts;
                         else if (sensor.Name.Equals("CPU Cores", StringComparison.OrdinalIgnoreCase)) cores = milliwatts;
                     }
-                    else if (hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel
+                    // Only a separate graphics processor: the built-in one's power is already inside the processor's package.
+                    else if (hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd
                              && (sensor.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) || sensor.Name.Equals("GPU Power", StringComparison.OrdinalIgnoreCase)))
                         graphics = milliwatts;
                     break;
@@ -119,6 +148,8 @@ internal sealed class LibreSensorSource : IDisposable
     /// <summary>The kind a temperature sensor is reported as; null for sensors that are not temperatures of a part (distance to the limit, averages).</summary>
     internal static string? Kind(HardwareType hardware, string name)
     {
+        // Drives also report their warning and critical limits as "temperatures"; those are thresholds, not readings.
+        if (name.Contains("Warning", StringComparison.OrdinalIgnoreCase) || name.Contains("Critical", StringComparison.OrdinalIgnoreCase)) return null;
         if (name.Contains("Distance", StringComparison.OrdinalIgnoreCase) || name.Contains("Average", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith("Max", StringComparison.OrdinalIgnoreCase) && hardware == HardwareType.Cpu) return null;
         return hardware switch
@@ -135,6 +166,8 @@ internal sealed class LibreSensorSource : IDisposable
     {
         lock (_gate)
         {
+            _close?.Dispose();
+            _close = null;
             try { _computer?.Close(); } catch (Exception e) { HelperLog.Write("Closing the hardware failed", e); }
             _computer = null;
         }

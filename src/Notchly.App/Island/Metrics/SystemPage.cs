@@ -339,7 +339,7 @@ public sealed class SystemPage
         if (!_settings.GetBool(DefaultsKey.MonitorSysTemps)) return;
         var reading = forGraphics ? s.GpuTemperature : s.CpuTemperature;
         if (reading is { } celsius) Rows(stack, (forGraphics ? "Graphics temperature" : "Temperature", Heat(celsius)));
-        else if (s.Temperatures is null || s.HelperState != HelperState.Connected) Rows(stack, ("Temperature", HelperClientPolicy.MissingHint(s.HelperState)));
+        else if (s.Temperatures is null || s.HelperState != HelperState.Connected) Rows(stack, ("Temperature", HelperClientPolicy.MissingHint(s.HelperState, s.Temperatures is not null)));
         if (!forGraphics && s.Fans is { Count: > 0 } fans) Rows(stack, fans.Select(f => (f.Name.Length > 0 ? f.Name : $"Fan {f.Index + 1}", (string?)$"{f.Rpm:N0} rpm")).ToArray());
     }
 
@@ -435,8 +435,8 @@ public sealed class SystemPage
         if (_settings.GetBool(DefaultsKey.MonitorNetApps))
         {
             if (s.ProcessTraffic is { Count: > 0 } apps)
-                Rows(stack, apps.Take(8).Select(a => (a.Name, (string?)$"↓ {MetricFormat.NetworkRateCompact(a.DownBytesPerSecond, inBits)}  ↑ {MetricFormat.NetworkRateCompact(a.UpBytesPerSecond, inBits)}")).ToArray());
-            else Rows(stack, ("Apps", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState) : "Quiet"));
+                Rows(stack, HelperClientPolicy.ByProgram(apps).Take(8).Select(a => (a.Name, (string?)$"↓ {MetricFormat.NetworkRateCompact(a.DownBytesPerSecond, inBits)}  ↑ {MetricFormat.NetworkRateCompact(a.UpBytesPerSecond, inBits)}")).ToArray());
+            else Rows(stack, ("Apps", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState, received: false) : "Quiet"));
         }
         foreach (var address in s.Addresses) Rows(stack, (address.Adapter, address.Address));
 

@@ -148,6 +148,19 @@ public class HelperReadingsPolicyTests
         Assert.Null(TemperatureSupport.GpuTemperature(sensors.Where(s => s.Kind != TemperatureSupport.Gpu)));
     }
 
+    [Fact]
+    public void TheGraphicsNumberIsTheCoreSensor()
+    {
+        // The readings of an RTX 4060 laptop: the hot spot and memory junction run well above the core.
+        var sensors = new[]
+        {
+            new TemperatureSensor("GPU Core", TemperatureSupport.Gpu, 52), new TemperatureSensor("GPU Hot Spot", TemperatureSupport.Gpu, 60.4),
+            new TemperatureSensor("GPU Memory Junction", TemperatureSupport.Gpu, 66),
+        };
+        Assert.Equal(52, TemperatureSupport.GpuTemperature(sensors));
+        Assert.Equal(66, TemperatureSupport.GpuTemperature(sensors.Skip(1)));
+    }
+
     [Theory]
     [InlineData(59, 90)]
     [InlineData(60, 60)]

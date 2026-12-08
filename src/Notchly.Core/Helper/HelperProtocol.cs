@@ -16,7 +16,9 @@ public enum HelperChannel
     Fans = 2,
     Power = 4,
     ProcessNetwork = 8,
-    All = Temperatures | Fans | Power | ProcessNetwork,
+    /// <summary>Read the graphics processor too. Asked for only while graphics readings are shown: polling a laptop's separate GPU keeps it awake.</summary>
+    Graphics = 16,
+    All = Temperatures | Fans | Power | ProcessNetwork | Graphics,
 }
 
 /// <summary>The message types of version 1.</summary>

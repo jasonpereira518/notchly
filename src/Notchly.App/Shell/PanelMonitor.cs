@@ -141,7 +141,7 @@ internal sealed class PanelMonitor
         if (Installed(AppFeature.MonitorGPU) && s.GpuTemperature is { } gpu) { any = true; yield return TextRow("Graphics temperature", TemperatureSupport.Format(gpu, unit)); }
         if (s.Fans is { Count: > 0 } fans)
             foreach (var fan in fans) { any = true; yield return TextRow(fan.Name.Length > 0 ? fan.Name : $"Fan {fan.Index + 1}", $"{fan.Rpm:N0} rpm"); }
-        if (!any) yield return TextRow("Temperatures and fans", HelperClientPolicy.MissingHint(s.HelperState));
+        if (!any) yield return TextRow("Temperatures and fans", HelperClientPolicy.MissingHint(s.HelperState, s.Temperatures is not null));
     }
 
     private IEnumerable<FrameworkElement> NetworkRows(SystemMonitor monitor, SystemSnapshot s)
@@ -167,10 +167,10 @@ internal sealed class PanelMonitor
             if (s.ProcessTraffic is { Count: > 0 } apps)
             {
                 yield return TextRow("Apps now", "↓  ↑");
-                foreach (var app in apps.Take(6))
+                foreach (var app in HelperClientPolicy.ByProgram(apps).Take(6))
                     yield return TextRow("   " + app.Name, $"{MetricFormat.NetworkRateCompact(app.DownBytesPerSecond, inBits)}  {MetricFormat.NetworkRateCompact(app.UpBytesPerSecond, inBits)}");
             }
-            else yield return TextRow("Apps now", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState) : "Quiet");
+            else yield return TextRow("Apps now", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState, received: false) : "Quiet");
         }
         if (_settings.GetBool(DefaultsKey.MonitorNetTest)) yield return SpeedTestRow(monitor);
     }

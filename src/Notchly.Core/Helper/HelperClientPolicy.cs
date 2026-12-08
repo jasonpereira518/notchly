@@ -32,8 +32,8 @@ public static class HelperClientPolicy
     /// <summary>A reading older than three intervals (at least five seconds) is not shown as current: the helper may have stopped.</summary>
     public static bool IsFresh(double ageSeconds, int intervalSeconds) => ageSeconds >= 0 && ageSeconds <= Math.Max(5, intervalSeconds * 3.0);
 
-    /// <summary>The channels a plan needs from the helper.</summary>
-    public static HelperChannel Channels(IEnumerable<MonitorSamplingKind> kinds)
+    /// <summary>The channels a plan needs from the helper; <paramref name="graphics"/> says whether anything shows the graphics processor.</summary>
+    public static HelperChannel Channels(IEnumerable<MonitorSamplingKind> kinds, bool graphics = false)
     {
         var channels = HelperChannel.None;
         foreach (var kind in kinds)
@@ -45,6 +45,7 @@ public static class HelperClientPolicy
                 MonitorSamplingKind.NetworkProcess => HelperChannel.ProcessNetwork,
                 _ => HelperChannel.None,
             };
+        if (graphics && (channels & (HelperChannel.Temperatures | HelperChannel.Power)) != 0) channels |= HelperChannel.Graphics;
         return channels;
     }
 
@@ -87,6 +88,16 @@ public static class HelperClientPolicy
         HelperState.VersionMismatch => "Update the helper",
         _ => "Helper not running",
     };
+
+    /// <summary>The words for a row that is empty because the first reading has not arrived yet, or because there is none.</summary>
+    public static string MissingHint(HelperState state, bool received) => state == HelperState.Connected && !received ? "Reading…" : MissingHint(state);
+
+    /// <summary>Traffic by program: processes with the same name (a browser has many) become one row, busiest first.</summary>
+    public static IReadOnlyList<ProcessTraffic> ByProgram(IEnumerable<ProcessTraffic> processes) =>
+        processes.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ProcessTraffic(g.First().ProcessId, g.First().Name, g.Sum(p => p.DownBytesPerSecond), g.Sum(p => p.UpBytesPerSecond)))
+            .OrderByDescending(p => p.DownBytesPerSecond + p.UpBytesPerSecond).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>Whether the install button should say "Reinstall".</summary>
     public static bool OffersReinstall(HelperState state) => state is HelperState.Unreachable or HelperState.VersionMismatch or HelperState.Refused;

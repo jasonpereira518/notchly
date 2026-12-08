@@ -164,7 +164,10 @@ public sealed class SystemMonitor : IDisposable
         var changed = !plan.Kinds.SetEquals(_plan.Kinds) || plan.Foreground != _plan.Foreground || plan.PerCore != _plan.PerCore;
         _plan = plan;
         // The helper reads only what the plan needs; with nothing to read it is disconnected and the hardware closes.
-        _helper.SetSubscription(HelperClientPolicy.Channels(plan.Kinds), HelperClientPolicy.IntervalSeconds(plan.Kinds, Interval(), plan.Foreground));
+        // The graphics processor is read only while a surface or a tray readout shows it (the processor's alert must not wake it).
+        var tray = TrayMetrics();
+        var graphics = installed.Contains(AppFeature.MonitorGPU) && (plan.Foreground || tray.Contains("gpuTemperature")) || tray.Contains("power");
+        _helper.SetSubscription(HelperClientPolicy.Channels(plan.Kinds, graphics), HelperClientPolicy.IntervalSeconds(plan.Kinds, Interval(), plan.Foreground));
         if (plan.IsIdle)
         {
             // Nothing needs a reading: the timer stops and the baselines go, so the next opening starts clean.

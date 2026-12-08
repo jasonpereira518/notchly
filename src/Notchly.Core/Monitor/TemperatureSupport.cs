@@ -51,11 +51,14 @@ public static class TemperatureSupport
         return cores.Count == 0 ? null : cores.Max(s => s.Celsius);
     }
 
-    /// <summary>The graphics processor's number: the hottest GPU sensor.</summary>
+    /// <summary>The graphics processor's number: its core sensor, as Task Manager and the vendor's tools show it (the hot spot and memory
+    /// junction run several degrees hotter), else the hottest GPU sensor.</summary>
     public static double? GpuTemperature(IEnumerable<TemperatureSensor> sensors)
     {
         var list = sensors.Where(s => s.Kind == Gpu && IsBelievable(s.Celsius)).ToList();
-        return list.Count == 0 ? null : list.Max(s => s.Celsius);
+        if (list.Count == 0) return null;
+        var core = list.Where(s => s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase)).ToList();
+        return (core.Count > 0 ? core : list).Max(s => s.Celsius);
     }
 
     /// <summary>How a chip temperature reads at a glance: from 75 °C it is warm, from 90 °C hot.</summary>

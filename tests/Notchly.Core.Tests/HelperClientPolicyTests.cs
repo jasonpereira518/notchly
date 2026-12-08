@@ -38,7 +38,17 @@ public class HelperClientPolicyTests
         Assert.Equal(HelperChannel.None, HelperClientPolicy.Channels([MonitorSamplingKind.Cpu, MonitorSamplingKind.Disk]));
         Assert.Equal(HelperChannel.Temperatures, HelperClientPolicy.Channels([MonitorSamplingKind.Temperature, MonitorSamplingKind.TemperatureTray]));
         Assert.Equal(HelperChannel.All, HelperClientPolicy.Channels(
-            [MonitorSamplingKind.Temperature, MonitorSamplingKind.FanSpeedTray, MonitorSamplingKind.PowerDraw, MonitorSamplingKind.NetworkProcess, MonitorSamplingKind.Cpu]));
+            [MonitorSamplingKind.Temperature, MonitorSamplingKind.FanSpeedTray, MonitorSamplingKind.PowerDraw, MonitorSamplingKind.NetworkProcess, MonitorSamplingKind.Cpu], graphics: true));
+    }
+
+    [Fact]
+    public void TheGraphicsProcessorIsReadOnlyWhenAskedFor()
+    {
+        Assert.False(HelperClientPolicy.Channels([MonitorSamplingKind.Temperature]).HasFlag(HelperChannel.Graphics));
+        Assert.True(HelperClientPolicy.Channels([MonitorSamplingKind.Temperature], graphics: true).HasFlag(HelperChannel.Graphics));
+        Assert.True(HelperClientPolicy.Channels([MonitorSamplingKind.PowerDraw], graphics: true).HasFlag(HelperChannel.Graphics));
+        // Network traffic alone has nothing to ask the graphics card.
+        Assert.Equal(HelperChannel.ProcessNetwork, HelperClientPolicy.Channels([MonitorSamplingKind.NetworkProcess], graphics: true));
     }
 
     [Fact]
@@ -72,6 +82,27 @@ public class HelperClientPolicyTests
     [InlineData(HelperState.VersionMismatch, true)]
     [InlineData(HelperState.Refused, true)]
     public void ReinstallIsOfferedWhereItHelps(HelperState state, bool offered) => Assert.Equal(offered, HelperClientPolicy.OffersReinstall(state));
+
+    [Fact]
+    public void AConnectedHelperWithNothingYetSaysItIsReading()
+    {
+        Assert.Equal("Reading…", HelperClientPolicy.MissingHint(HelperState.Connected, received: false));
+        Assert.Equal("No sensor reported", HelperClientPolicy.MissingHint(HelperState.Connected, received: true));
+        Assert.Equal("Needs the helper", HelperClientPolicy.MissingHint(HelperState.NotInstalled, received: false));
+    }
+
+    [Fact]
+    public void TrafficIsAddedUpPerProgram()
+    {
+        var rows = HelperClientPolicy.ByProgram(
+        [
+            new ProcessTraffic(1, "claude.exe", 100, 10), new ProcessTraffic(2, "chrome.exe", 500, 0), new ProcessTraffic(3, "Claude.exe", 300, 200),
+            new ProcessTraffic(4, "svchost.exe", 5, 5),
+        ]);
+        Assert.Equal(["claude.exe", "chrome.exe", "svchost.exe"], rows.Select(r => r.Name));
+        Assert.Equal((400, 210), (rows[0].DownBytesPerSecond, rows[0].UpBytesPerSecond));
+        Assert.Empty(HelperClientPolicy.ByProgram([]));
+    }
 
     [Fact]
     public void MissingReadingsSayWhy()

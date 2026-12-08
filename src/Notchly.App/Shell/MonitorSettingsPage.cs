@@ -76,7 +76,7 @@ internal sealed partial class SettingsPages
                      ("Disk space", DefaultsKey.MenuBarDiskUsage), ("Disk activity", DefaultsKey.MenuBarDiskActivity), ("Battery", DefaultsKey.MenuBarBattery),
                      ("Battery time left", DefaultsKey.MenuBarBatteryTime), ("Accessory battery", DefaultsKey.MenuBarPeripheralBattery), ("Connected devices", DefaultsKey.MenuBarConnectedDevices),
                      ("Processor temperature", DefaultsKey.MenuBarCPUTemperature), ("Graphics temperature", DefaultsKey.MenuBarGPUTemperature),
-                     ("Processor and graphics power", DefaultsKey.MenuBarPower), ("Fan speed", DefaultsKey.MenuBarFanSpeed),
+                     ("Processor and graphics power", DefaultsKey.MenuBarPower), ("Fan speed (where a sensor reports it)", DefaultsKey.MenuBarFanSpeed),
                  })
             page.Children.Add(Toggle(title, null, key, ""));
         page.Children.Add(Choice("Appearance", null, DefaultsKey.MenuBarMetricAppearance, [("values", "Values"), ("bars", "Bars")], ""));

@@ -12,8 +12,6 @@ internal sealed class HardwareReadingsSource : IReadingsSource, IDisposable
     public HelperChannel Available => HelperChannel.Temperatures | HelperChannel.Fans | HelperChannel.Power | HelperChannel.Graphics
                                       | (_network.Available ? HelperChannel.ProcessNetwork : HelperChannel.None);
 
-    public bool HasFanControl => false;
-
     public IDisposable Subscribe(HelperChannel channels)
     {
         var leases = new List<IDisposable>();
@@ -42,7 +40,6 @@ internal sealed class HardwareReadingsSource : IReadingsSource, IDisposable
 internal sealed class FakeReadingsSource : IReadingsSource
 {
     public HelperChannel Available => HelperChannel.All;
-    public bool HasFanControl => false;
     public IDisposable Subscribe(HelperChannel channels) => new Nothing();
 
     public ReadingsPush? ReadReadings(long sequence)

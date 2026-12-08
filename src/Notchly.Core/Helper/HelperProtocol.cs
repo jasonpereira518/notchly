@@ -21,11 +21,12 @@ public enum HelperChannel
     All = Temperatures | Fans | Power | ProcessNetwork | Graphics,
 }
 
-/// <summary>The message types of version 1.</summary>
+/// <summary>The message types of version 2 (version 1 had no fan messages).</summary>
 public static class HelperMessageType
 {
     public const string Hello = "hello", HelloReply = "helloReply", Subscribe = "subscribe", Readings = "readings",
-        ProcessNetwork = "processNetwork", Ping = "ping", Pong = "pong", Error = "error";
+        ProcessNetwork = "processNetwork", Ping = "ping", Pong = "pong", Error = "error",
+        FanStatus = "fanStatus", FanApply = "fanApply", FanHeartbeat = "fanHeartbeat", FanRestore = "fanRestore", FanReply = "fanReply";
 }
 
 /// <summary>Why the helper refused or failed a request.</summary>
@@ -45,6 +46,9 @@ public sealed record SubscribeRequest(HelperChannel Channels, int IntervalSecond
 
 public sealed record ErrorReply(string Code, string Message);
 
+/// <summary>The setting the app asks for; the helper validates it again and evaluates curves itself.</summary>
+public sealed record FanApplyRequest(Fans.FanControlConfiguration Configuration);
+
 /// <summary>One temperature sensor; <see cref="Kind"/> is one of <c>TemperatureSupport</c>'s kinds.</summary>
 public sealed record SensorReading(string Name, string Kind, double Value);
 
@@ -62,7 +66,7 @@ public sealed record ProcessNetworkPush(long Sequence, double Timestamp, IReadOn
 public static class HelperProtocol
 {
     /// <summary>Bumped whenever a message changes shape; the app and the helper speak only when the numbers are equal.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     public const string PipeName = "NotchlyHelper";
     public const string ServiceName = "NotchlyHelper";

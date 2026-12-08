@@ -11,7 +11,6 @@ public class HelperSessionTests
     private sealed class ScriptedSource : IReadingsSource
     {
         public HelperChannel Available { get; set; } = HelperChannel.All;
-        public bool HasFanControl => false;
         public int Subscribed, Disposed;
         public HelperChannel LastChannels;
         public IDisposable Subscribe(HelperChannel channels)

@@ -88,6 +88,7 @@ internal sealed class ProcessNetworkTrace : IDisposable
 
     private void Stop()
     {
+        if (_session is null) return;
         try { _session?.Dispose(); } catch (Exception e) { HelperLog.Write("Stopping the network trace failed", e); }
         _session = null;
         _thread?.Join(2000);

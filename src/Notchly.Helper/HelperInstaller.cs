@@ -28,11 +28,13 @@ internal static class HelperInstaller
         if (!Environment.IsPrivilegedProcess) return NeedsAdministrator;
         try
         {
+            HelperLog.EnsureSecure();
             Say($"Installing for {userSid}, app {appPath}");
             StopAndDeleteService();
             CopyFiles(AppContext.BaseDirectory, Folder);
             WriteRegistry(userSid, appPath);
-            Sc($"create {HelperProtocol.ServiceName} binPath= \"{ExecutablePath}\" start= auto obj= LocalSystem DisplayName= \"{HelperProtocol.ServiceDisplayName}\"");
+            // The registered path keeps its own quotes: an unquoted "C:\Program Files\..." would let Windows try "C:\Program.exe" first.
+            Sc($"create {HelperProtocol.ServiceName} binPath= \"\\\"{ExecutablePath}\\\"\" start= auto obj= LocalSystem DisplayName= \"{HelperProtocol.ServiceDisplayName}\"");
             Sc($"description {HelperProtocol.ServiceName} \"{HelperAccess.ServiceDescription}\"");
             Sc($"failure {HelperProtocol.ServiceName} reset= {HelperAccess.FailureResetSeconds} actions= {HelperAccess.FailureActions}");
             Sc($"sidtype {HelperProtocol.ServiceName} unrestricted");
@@ -54,6 +56,7 @@ internal static class HelperInstaller
         if (!Environment.IsPrivilegedProcess) return NeedsAdministrator;
         try
         {
+            HelperLog.EnsureSecure();
             Say("Uninstalling");
             StopAndDeleteService();
             Registry.LocalMachine.DeleteSubKeyTree(HelperAccess.RegistryKey, throwOnMissingSubKey: false);

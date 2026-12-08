@@ -73,6 +73,7 @@ internal sealed class HelperService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        HelperLog.EnsureSecure();
         var (sid, app) = HelperInstaller.ReadRegistry();
         if (!HelperAccess.IsUserSid(sid))
         {

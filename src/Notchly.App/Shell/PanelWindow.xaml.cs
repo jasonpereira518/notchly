@@ -16,6 +16,7 @@ public partial class PanelWindow : FluentWindow
     private bool _updating;
     private readonly PanelMixer _mixer;
     private readonly PanelMonitor _monitor;
+    private readonly Fans.PanelFanControl _fans;
     private readonly PanelEnergy _energy;
     private readonly PanelTools _tools;
 
@@ -27,11 +28,12 @@ public partial class PanelWindow : FluentWindow
         MaxHeight = SystemParameters.WorkArea.Height - 24;
         _mixer = new PanelMixer(MixerSection);
         _monitor = new PanelMonitor(MonitorSections, app.Settings);
+        _fans = new Fans.PanelFanControl(FanSection, app.Settings, app.Helper, () => { Hide(); app.ShowSettings(SettingsPage.Monitor); });
         _energy = new PanelEnergy(KeepAwakeSection, BrightnessSection, app.Settings);
         _tools = new PanelTools(ToolsSection, app.Settings);
         // Clicking the tray icon to close the panel deactivates it first: the click that follows must not open it again.
         Deactivated += (_, _) => { if (IsVisible) _hiddenByDeactivation = DateTime.UtcNow; Hide(); };
-        IsVisibleChanged += (_, e) => { if (e.NewValue is false) { _mixer.Hide(); _monitor.Hide(); _energy.Hide(); _tools.Hide(); } };
+        IsVisibleChanged += (_, e) => { if (e.NewValue is false) { _mixer.Hide(); _monitor.Hide(); _fans.Hide(); _energy.Hide(); _tools.Hide(); } };
         SystemThemeWatcher.Watch(this);
     }
 
@@ -59,6 +61,7 @@ public partial class PanelWindow : FluentWindow
         MixerSection.Visibility = mixer is not null && _app.Settings.GetBool(DefaultsKey.MonitorShowMixer) ? Visibility.Visible : Visibility.Collapsed;
         _mixer.Show(MixerSection.Visibility == Visibility.Visible ? mixer : null);
         _monitor.Show(_app.Monitor);
+        _fans.Show(_app.Features.Get<Fans.FanControlService>(AppFeature.FanControl));
         var keepAwake = _app.Features.Get<Energy.KeepAwakeService>(AppFeature.KeepAwake);
         var brightness = _app.Settings.IsEngaged(AppFeature.Brightness) ? _app.Features.Get<Energy.BrightnessService>(AppFeature.Brightness) : null;
         _energy.Show(keepAwake, brightness);

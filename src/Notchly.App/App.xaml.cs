@@ -129,6 +129,7 @@ public partial class App : Application
         foreach (var feature in new[] { AppFeature.MonitorCPU, AppFeature.MonitorGPU, AppFeature.MonitorMemory, AppFeature.MonitorNetwork,
                                         AppFeature.MonitorDisk, AppFeature.MonitorPower, AppFeature.ConnectedDevices })
             Features.Bind(feature, () => new Monitor.MonitorFeatureService(Monitor, MonitorAlerts, () => TrayReadouts?.Sync()));
+        Features.Bind(AppFeature.FanControl, () => new Fans.FanControlService(Settings, Helper, Dispatcher));
         Features.Bind(AppFeature.Mixer, () => new Sound.MixerService(Settings, Dispatcher));
         Features.Bind(AppFeature.SoundOutputSwitcher, () => new Sound.OutputSwitcherService(Settings, Hotkeys));
         Features.Bind(AppFeature.AudioPriority, () => new Sound.AudioPriorityService(Settings, Dispatcher));

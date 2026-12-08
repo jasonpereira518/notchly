@@ -218,6 +218,54 @@ public static class FanControlPolicy
         return ValidCurve(new FanControlCurve(FanControlTemperatureSource.HottestSoC, updated)) ? updated : null;
     }
 
+    // MARK: Editing (upstream FanControlCurveEditor's rules)
+
+    /// <summary>The temperatures a point may take: strictly between its neighbours'.</summary>
+    public static (int Lowest, int Highest) TemperatureRange(IReadOnlyList<FanControlCurvePoint> points, int index)
+    {
+        var lowest = index == 0 ? MinimumCurveTemperature : points[index - 1].Temperature + 1;
+        var highest = index == points.Count - 1 ? MaximumCurveTemperature : points[index + 1].Temperature - 1;
+        return (lowest, Math.Max(lowest, highest));
+    }
+
+    /// <summary>The levels a point may take: not under the one before, not over the one after.</summary>
+    public static (int Lowest, int Highest) LevelRange(IReadOnlyList<FanControlCurvePoint> points, int index)
+    {
+        var lowest = index == 0 ? MinimumCoolingLevel : points[index - 1].CoolingLevel;
+        var highest = index == points.Count - 1 ? MaximumCoolingLevel : points[index + 1].CoolingLevel;
+        return (lowest, Math.Max(lowest, highest));
+    }
+
+    /// <summary>One point moved as far toward the request as the curve's shape allows.</summary>
+    public static IReadOnlyList<FanControlCurvePoint> MovingPoint(IReadOnlyList<FanControlCurvePoint> points, int index, double temperature, double level)
+    {
+        if (index < 0 || index >= points.Count || !double.IsFinite(temperature) || !double.IsFinite(level)) return points;
+        var (coldest, hottest) = TemperatureRange(points, index);
+        var (slowest, fastest) = LevelRange(points, index);
+        var stepped = (int)Math.Round(level / CoolingLevelStep, MidpointRounding.AwayFromZero) * CoolingLevelStep;
+        var moved = points.ToList();
+        moved[index] = new FanControlCurvePoint(Math.Clamp((int)Math.Round(temperature), coldest, hottest), Math.Clamp(stepped, slowest, fastest));
+        return moved;
+    }
+
+    /// <summary>The sensors a curve may switch to: its own, and detected ones no other curve uses.</summary>
+    public static IReadOnlyList<FanControlTemperatureSource> SourceOptions(IReadOnlyList<FanControlCurve> curves, int index, IReadOnlyCollection<FanControlTemperatureSource> detected)
+    {
+        var all = Enum.GetValues<FanControlTemperatureSource>();
+        var available = detected.Count == 0 ? all : detected;
+        var used = curves.Where((_, i) => i != index).Select(c => c.Sensor).ToHashSet();
+        return [.. all.Where(s => s == curves[index].Sensor || available.Contains(s) && !used.Contains(s))];
+    }
+
+    /// <summary>The sensor a new curve would follow; null when every available one already has a curve.</summary>
+    public static FanControlTemperatureSource? NextSource(IReadOnlyList<FanControlCurve> curves, IReadOnlyCollection<FanControlTemperatureSource> detected)
+    {
+        var used = curves.Select(c => c.Sensor).ToHashSet();
+        foreach (var source in Enum.GetValues<FanControlTemperatureSource>())
+            if (!used.Contains(source) && (detected.Count == 0 || detected.Contains(source))) return source;
+        return null;
+    }
+
     /// <summary>The level the curves ask for; falling temperatures must drop two degrees past a step before the fans slow down.</summary>
     public static int? CurveCoolingLevel(IReadOnlyList<FanControlCurve> curves, IReadOnlyList<FanControlTemperatureReading> temperatures, int? previousLevel = null)
     {

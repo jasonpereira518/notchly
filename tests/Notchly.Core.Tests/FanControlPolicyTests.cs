@@ -174,6 +174,33 @@ public class FanControlPolicyTests
     }
 
     [Fact]
+    public void EditedPointsStayBetweenTheirNeighbours()
+    {
+        FanControlCurvePoint[] points = [P(40, 20), P(60, 50), P(80, 90)];
+        Assert.Equal((41, 79), FanControlPolicy.TemperatureRange(points, 1));
+        Assert.Equal((20, 59), FanControlPolicy.TemperatureRange(points, 0));
+        Assert.Equal((61, 110), FanControlPolicy.TemperatureRange(points, 2));
+        Assert.Equal((20, 90), FanControlPolicy.LevelRange(points, 1));
+        Assert.Equal(P(79, 90), FanControlPolicy.MovingPoint(points, 1, 200, 500)[1]);
+        Assert.Equal(P(41, 20), FanControlPolicy.MovingPoint(points, 1, -5, -50)[1]);
+        Assert.Equal(P(55, 65), FanControlPolicy.MovingPoint(points, 1, 55.2, 63)[1]);
+        Assert.Same(points, FanControlPolicy.MovingPoint(points, 5, 50, 50));
+        Assert.Same(points, FanControlPolicy.MovingPoint(points, 1, double.NaN, 50));
+        Assert.True(FanControlPolicy.ValidCurve(new FanControlCurve(Source.HottestSoC, FanControlPolicy.MovingPoint(points, 2, 0, 0))));
+    }
+
+    [Fact]
+    public void EachSensorHasOneCurve()
+    {
+        FanControlCurve[] curves = [Default, CpuCurve];
+        Source[] detected = [Source.HottestSoC, Source.AverageCPU, Source.HottestGPU];
+        Assert.Equal([Source.HottestSoC, Source.HottestGPU], FanControlPolicy.SourceOptions(curves, 0, detected));
+        Assert.Equal(Source.HottestGPU, FanControlPolicy.NextSource(curves, detected));
+        Assert.Equal(Source.AverageSoC, FanControlPolicy.NextSource(curves, []));
+        Assert.Null(FanControlPolicy.NextSource(curves, [Source.HottestSoC, Source.AverageCPU]));
+    }
+
+    [Fact]
     public void SourcesCombineCoresAndTheGraphicsCore()
     {
         var readings = FanControlPolicy.AggregatedTemperatures([60, 70, 0, 200], [50]).ToDictionary(r => r.Source, r => r.Celsius);

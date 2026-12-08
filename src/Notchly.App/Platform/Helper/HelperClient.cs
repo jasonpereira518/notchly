@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Windows-only: the app's connection to the elevated helper (Notchly.Helper), over its named pipe. It connects only while something asks for
-// a reading, says hello, subscribes to the channels the monitor needs, keeps the latest readings, pings so the helper keeps reading, and
-// reconnects with a growing pause when the helper is not there. Upstream's counterpart is FanControlService's XPC client.
+// a reading or fan control needs it, says hello, subscribes to the channels the monitor needs, keeps the latest readings, pings so the
+// helper keeps reading, sends fan requests, and reconnects with a growing pause when the helper is not there. Upstream's counterpart is
+// FanControlService's XPC client.
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Pipes;
 using Microsoft.Win32;
+using Notchly.Core.Fans;
 using Notchly.Core.Helper;
 using Serilog;
 
@@ -24,6 +27,12 @@ public sealed class HelperClient : IDisposable
     private double _readingsAt, _networkAt;
     private NamedPipeClientStream? _pipe;
     private long _id;
+    private bool _fanDemand;
+    private readonly SemaphoreSlim _write = new(1, 1);
+    private readonly ConcurrentDictionary<long, TaskCompletionSource<FanControlResponse?>> _requests = new();
+
+    /// <summary>Whether the connected helper can control this PC's fans.</summary>
+    public bool HasFanControl { get; private set; }
 
     public HelperClient(string? pipeName = null) => _pipeName = pipeName ?? Environment.GetEnvironmentVariable("NOTCHLY_HELPER_PIPE") ?? HelperProtocol.PipeName;
 
@@ -64,30 +73,99 @@ public sealed class HelperClient : IDisposable
         return _state;
     }
 
-    /// <summary>Asks for these channels at this interval; <see cref="HelperChannel.None"/> disconnects.</summary>
+    /// <summary>Asks for these channels at this interval; <see cref="HelperChannel.None"/> asks for no readings.</summary>
     public void SetSubscription(HelperChannel channels, int intervalSeconds)
     {
         lock (_gate)
         {
             if (_disposed) return;
             var interval = Math.Clamp(intervalSeconds, HelperProtocol.MinimumIntervalSeconds, HelperProtocol.MaximumIntervalSeconds);
-            if (channels == _channels && interval == _interval && (_loop is not null || channels == HelperChannel.None)) return;
-            var wasNone = _channels == HelperChannel.None;
+            if (channels == _channels && interval == _interval && (_loop is not null || !Wanted(channels))) return;
             _channels = channels;
             _interval = interval;
             if (channels == HelperChannel.None)
             {
-                _loop?.Cancel();
-                _loop = null;
                 _readings = null;
                 _network = null;
-                if (_state is HelperState.Connected or HelperState.Connecting) Set(IsInstalled() ? HelperState.Unreachable : HelperState.NotInstalled);
-                return;
             }
-            if (_loop is null) { _loop = new CancellationTokenSource(); var token = _loop.Token; _ = Task.Run(() => RunAsync(token), CancellationToken.None); }
-            else _ = Task.Run(() => SendSubscribeAsync(CancellationToken.None));
-            _ = wasNone;
+            Update();
         }
+    }
+
+    /// <summary>Keeps a connection open for fan control, with or without readings.</summary>
+    public void SetFanDemand(bool wanted)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _fanDemand == wanted) return;
+            _fanDemand = wanted;
+            Update();
+        }
+    }
+
+    private bool Wanted(HelperChannel channels) => channels != HelperChannel.None || _fanDemand;
+
+    /// <summary>Starts, stops or tells the connection what is wanted now. Called under the lock.</summary>
+    private void Update()
+    {
+        if (!Wanted(_channels))
+        {
+            _loop?.Cancel();
+            _loop = null;
+            if (_state is HelperState.Connected or HelperState.Connecting) Set(IsInstalled() ? HelperState.Unreachable : HelperState.NotInstalled);
+            return;
+        }
+        if (_loop is null)
+        {
+            _loop = new CancellationTokenSource();
+            var token = _loop.Token;
+            _ = Task.Run(() => RunAsync(token), CancellationToken.None);
+        }
+        else _ = Task.Run(() => SendSubscribeAsync(CancellationToken.None));
+    }
+
+    /// <summary>One fan request and its answer; null when the helper cannot be reached or does not answer in time.</summary>
+    public async Task<FanControlResponse?> FanAsync(string type, FanControlConfiguration? configuration = null, TimeSpan? timeout = null)
+    {
+        using var limit = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(15));
+        try
+        {
+            while (_state != HelperState.Connected || _pipe is not { IsConnected: true })
+            {
+                if (_state is HelperState.NotInstalled or HelperState.VersionMismatch or HelperState.Refused) return null;
+                await Task.Delay(100, limit.Token).ConfigureAwait(false);
+            }
+            var pipe = _pipe!;
+            var id = Interlocked.Increment(ref _id);
+            var answer = new TaskCompletionSource<FanControlResponse?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _requests[id] = answer;
+            try
+            {
+                var envelope = configuration is null ? HelperProtocol.Pack(type, id) : HelperProtocol.Pack(type, id, new FanApplyRequest(configuration));
+                if (!await SendAsync(pipe, envelope, limit.Token).ConfigureAwait(false)) return null;
+                return await answer.Task.WaitAsync(limit.Token).ConfigureAwait(false);
+            }
+            finally { _requests.TryRemove(id, out _); }
+        }
+        catch (OperationCanceledException) { return null; }
+    }
+
+    /// <summary>Everything written to the pipe goes through here, one message at a time.</summary>
+    private async Task<bool> SendAsync(NamedPipeClientStream pipe, HelperEnvelope envelope, CancellationToken cancel)
+    {
+        try
+        {
+            await _write.WaitAsync(cancel).ConfigureAwait(false);
+            try { await HelperFraming.WriteAsync(pipe, envelope, cancel).ConfigureAwait(false); }
+            finally { _write.Release(); }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException) { return false; }
+    }
+
+    private void FailRequests()
+    {
+        foreach (var request in _requests.Values) request.TrySetResult(null);
     }
 
     private void Set(HelperState state)
@@ -156,6 +234,7 @@ public sealed class HelperClient : IDisposable
             if (!HelperProtocol.Compatible(HelperProtocol.Version, hello.ProtocolVersion)) { Set(HelperState.VersionMismatch); return Outcome.Failed; }
             Available = hello.Available;
             HelperVersion = hello.HelperVersion;
+            HasFanControl = hello.HasFanControl;
             Set(HelperState.Connected);
             await SendSubscribeAsync(cancel).ConfigureAwait(false);
             using var pings = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -181,6 +260,7 @@ public sealed class HelperClient : IDisposable
         {
             if (ReferenceEquals(_pipe, pipe)) _pipe = null;
             pipe.Dispose();
+            FailRequests();
         }
     }
 
@@ -194,6 +274,9 @@ public sealed class HelperClient : IDisposable
                 _readingsAt = now;
                 Changed?.Invoke();
                 break;
+            case HelperMessageType.FanReply when _requests.TryGetValue(message.Id, out var request):
+                request.TrySetResult(HelperProtocol.Unpack<FanControlResponse>(message));
+                break;
             case HelperMessageType.ProcessNetwork when HelperProtocol.Unpack<ProcessNetworkPush>(message) is { } traffic:
                 _network = HelperProtocol.Sanitize(traffic);
                 _networkAt = now;
@@ -204,20 +287,14 @@ public sealed class HelperClient : IDisposable
 
     private async Task SendSubscribeAsync(CancellationToken cancel)
     {
-        var pipe = _pipe;
-        if (pipe is not { IsConnected: true }) return;
-        try { await HelperFraming.WriteAsync(pipe, HelperProtocol.Pack(HelperMessageType.Subscribe, Interlocked.Increment(ref _id), new SubscribeRequest(_channels, _interval)), cancel).ConfigureAwait(false); }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+        if (_pipe is not { IsConnected: true } pipe) return;
+        await SendAsync(pipe, HelperProtocol.Pack(HelperMessageType.Subscribe, Interlocked.Increment(ref _id), new SubscribeRequest(_channels, _interval)), cancel).ConfigureAwait(false);
     }
 
     private async Task PingLoopAsync(NamedPipeClientStream pipe, CancellationToken cancel)
     {
-        try
-        {
-            while (await Wait(HelperClientPolicy.PingEvery, cancel))
-                await HelperFraming.WriteAsync(pipe, HelperProtocol.Pack(HelperMessageType.Ping, Interlocked.Increment(ref _id)), cancel).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }
+        while (await Wait(HelperClientPolicy.PingEvery, cancel))
+            if (!await SendAsync(pipe, HelperProtocol.Pack(HelperMessageType.Ping, Interlocked.Increment(ref _id)), cancel).ConfigureAwait(false)) return;
     }
 
     public void Dispose()

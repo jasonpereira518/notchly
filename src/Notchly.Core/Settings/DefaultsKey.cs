@@ -386,6 +386,29 @@ public static class DefaultsKey
     /// <summary>The mouse parameters before acceleration was turned off ("t1;t2;accel"); machine state, a crash guard.</summary>
     public const string MouseAccelerationOriginal = "mouseAccelerationOriginal";
 
+    // Elevated helper (M12a): readings only an administrator service can take
+    public const string TemperatureUnit = "temperatureUnit";
+    public const string MenuBarCPUTemperature = "menuBarCPUTemperature";
+    public const string MenuBarGPUTemperature = "menuBarGPUTemperature";
+    /// <summary>Kept for backup compatibility; Windows reports no battery temperature, so nothing reads it.</summary>
+    public const string MenuBarBatteryTemperature = "menuBarBatteryTemperature";
+    public const string MenuBarPower = "menuBarPower";
+    public const string MenuBarFanSpeed = "menuBarFanSpeed";
+    public const string MenuBarCombineTemperatures = "menuBarCombineTemperatures";
+    public const string MonitorSysTemps = "monitorSysTemps";
+    public const string MonitorNetApps = "monitorNetApps";
+    public const string MonitorPwrTemperature = "monitorPwrTemperature";
+    public const string MonitorPwrSystem = "monitorPwrSystem";
+    public const string MonitorPwrAdapter = "monitorPwrAdapter";
+    public const string MonitorGraphPower = "monitorGraphPower";
+    public const string MonitorAlertCPUTemperature = "monitorAlertCPUTemperature";
+    public const string MonitorAlertCPUTemperatureThreshold = "monitorAlertCPUTemperatureThreshold";
+    /// <summary>Kept for backup compatibility; see <see cref="MenuBarBatteryTemperature"/>.</summary>
+    public const string MonitorAlertBatteryTemperature = "monitorAlertBatteryTemperature";
+    public const string MonitorAlertBatteryTemperatureThreshold = "monitorAlertBatteryTemperatureThreshold";
+    /// <summary>The protocol version of the helper this PC last talked to; machine state.</summary>
+    public const string FanControlHelperVersion = "fanControlHelperVersion";
+
     // Startup (M6)
     /// <summary>Windows-only: the logon task that starts Notchly with administrator rights; machine state.</summary>
     public const string RunElevatedAtLogin = "runElevatedAtLogin";

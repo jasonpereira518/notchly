@@ -12,6 +12,7 @@ namespace Notchly.App.Monitor;
 public sealed class MonitorAlertService(SettingsStore settings, SystemMonitor monitor, Action<string, string> notify) : IDisposable
 {
     private readonly SustainedAlertGate _cpuGate = new();
+    private readonly SustainedAlertGate _temperatureGate = new();
     private readonly Dictionary<MonitorAlertKind, DateTime> _lastSent = [];
     private bool _attached;
 
@@ -22,14 +23,15 @@ public sealed class MonitorAlertService(SettingsStore settings, SystemMonitor mo
     {
         var any = AnyEnabled();
         if (any && !_attached) { monitor.Updated += Evaluate; _attached = true; }
-        else if (!any && _attached) { monitor.Updated -= Evaluate; _attached = false; _cpuGate.Reset(); }
+        else if (!any && _attached) { monitor.Updated -= Evaluate; _attached = false; _cpuGate.Reset(); _temperatureGate.Reset(); }
     }
 
     private bool On(string key, AppFeature feature) => settings.GetBool(key) && settings.IsAvailable(feature);
 
     private bool AnyEnabled() =>
         On(DefaultsKey.MonitorAlertCPU, AppFeature.MonitorCPU) || On(DefaultsKey.MonitorAlertMemory, AppFeature.MonitorMemory)
-        || On(DefaultsKey.MonitorAlertDisk, AppFeature.MonitorDisk) || On(DefaultsKey.MonitorAlertBattery, AppFeature.MonitorPower);
+        || On(DefaultsKey.MonitorAlertDisk, AppFeature.MonitorDisk) || On(DefaultsKey.MonitorAlertBattery, AppFeature.MonitorPower)
+        || On(DefaultsKey.MonitorAlertCPUTemperature, AppFeature.MonitorCPU);
 
     private void Evaluate()
     {
@@ -41,6 +43,15 @@ public sealed class MonitorAlertService(SettingsStore settings, SystemMonitor mo
                 Send(MonitorAlertKind.Cpu, "High CPU usage", $"The processor has been above {threshold}% for a while.");
         }
         else _cpuGate.Reset();
+
+        if (On(DefaultsKey.MonitorAlertCPUTemperature, AppFeature.MonitorCPU))
+        {
+            var limit = AlertRules.CpuTemperatureThreshold(settings.GetInt(DefaultsKey.MonitorAlertCPUTemperatureThreshold, AlertRules.DefaultCpuTemperatureThreshold));
+            var unit = TemperatureSupport.ParseUnit(settings.GetString(DefaultsKey.TemperatureUnit));
+            if (_temperatureGate.ShouldAlert(snapshot.CpuTemperature, limit, snapshot.CpuTemperature is null ? null : Platform.Monitor.Clock.UnbiasedSeconds()))
+                Send(MonitorAlertKind.CpuTemperature, "The processor is hot", $"It has been above {TemperatureSupport.Format(limit, unit)} for a while.");
+        }
+        else _temperatureGate.Reset();
 
         if (On(DefaultsKey.MonitorAlertMemory, AppFeature.MonitorMemory) && snapshot.Memory?.Pressure == MemoryPressure.Critical)
             Send(MonitorAlertKind.Memory, "Memory is running out", "Windows is short of memory. Close some apps to keep things responsive.");

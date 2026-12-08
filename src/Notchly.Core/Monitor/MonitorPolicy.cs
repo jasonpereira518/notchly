@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Port of upstream Services/Metrics/MonitorSamplingPolicy.swift and the sampling plan of SystemMonitor.swift: which
-// readings are taken, how often, and when nothing needs sampling at all. Temperature and fan kinds arrive with the
-// elevated helper (M12); power draw has no Windows reading.
+// readings are taken, how often, and when nothing needs sampling at all. Temperatures, fan speeds, power draw and the
+// per-app network list come from the elevated helper (M12), so they are sampled only while it is reachable.
 using Notchly.Core.Features;
 
 namespace Notchly.Core.Monitor;
@@ -12,6 +12,16 @@ public enum MonitorSamplingKind
     /// <summary>GPU usage pinned to the tray: it moves as fast as CPU usage, so it keeps the chosen interval.</summary>
     GpuUsageTray,
     ConnectedDevices,
+    /// <summary>The system draw pinned to the tray: the watts swing from one second to the next, so it keeps the chosen interval.</summary>
+    PowerDraw,
+    Temperature,
+    /// <summary>A chip temperature pinned to the tray climbs several degrees within a second under load, so it keeps the chosen interval.</summary>
+    TemperatureTray,
+    FanSpeed,
+    /// <summary>Fan speed pinned to the tray keeps the chosen interval.</summary>
+    FanSpeedTray,
+    /// <summary>Windows-only: bytes per process from the helper's trace session.</summary>
+    NetworkProcess,
 }
 
 public static class MonitorSamplingPolicy
@@ -47,10 +57,13 @@ public static class MonitorSamplingPolicy
             return kind switch { MonitorSamplingKind.PeripheralBattery => 15, MonitorSamplingKind.ConnectedDevices => 2, _ => 1 };
         return kind switch
         {
-            MonitorSamplingKind.Cpu or MonitorSamplingKind.Memory or MonitorSamplingKind.Network or MonitorSamplingKind.GpuUsageTray => 1,
+            MonitorSamplingKind.Cpu or MonitorSamplingKind.Memory or MonitorSamplingKind.Network or MonitorSamplingKind.GpuUsageTray
+                or MonitorSamplingKind.PowerDraw or MonitorSamplingKind.TemperatureTray or MonitorSamplingKind.FanSpeedTray => 1,
             MonitorSamplingKind.GpuUsage => 10,
+            MonitorSamplingKind.FanSpeed => 5,
+            MonitorSamplingKind.NetworkProcess => 2,
             MonitorSamplingKind.ConnectedDevices => 10,
-            MonitorSamplingKind.Power => 15,
+            MonitorSamplingKind.Power or MonitorSamplingKind.Temperature => 15,
             // Must stay well under the disk gap (15 s) after timer slop, or background samples would be discarded.
             MonitorSamplingKind.Disk => 10,
             MonitorSamplingKind.PeripheralBattery => 60,
@@ -65,7 +78,8 @@ public sealed record MonitorDemand(
     bool PanelOpen = false, bool IslandPageOpen = false, MetricDetail? IslandDetail = null,
     bool PanelSystem = true, bool PanelCpuRow = true, bool PanelGpuRow = true, bool PanelMemoryRow = true, bool PanelDevices = true,
     bool PanelCoresOpen = false, bool PanelNetwork = true, bool PanelDisk = true, bool PanelPower = true, bool PanelPeripherals = false,
-    IReadOnlySet<string>? TrayMetrics = null, IReadOnlySet<MonitorAlertKind>? Alerts = null, bool HasBattery = true);
+    IReadOnlySet<string>? TrayMetrics = null, IReadOnlySet<MonitorAlertKind>? Alerts = null, bool HasBattery = true,
+    bool HelperAvailable = false, bool PanelTemperatures = true, bool PanelNetworkApps = true, bool PanelPowerDraw = true, bool PanelFans = true);
 
 public enum MetricDetail { Cpu, Gpu, Memory, Network, Disk, Battery, Power, Devices }
 
@@ -105,6 +119,19 @@ public sealed record SamplingPlan(IReadOnlySet<MonitorSamplingKind> Kinds, bool 
         // Peripheral batteries: the power card's row, the tray option, or the battery detail (even with the row hidden).
         if (Has(AppFeature.MonitorPower) && (Panel(d.PanelPower, d.PanelPeripherals) || tray.Contains("peripheralBattery") || d.IslandDetail == MetricDetail.Battery))
             kinds.Add(MonitorSamplingKind.PeripheralBattery);
+
+        // What only the helper can read: nothing is asked of it while it is missing or nothing shows the reading.
+        if (d.HelperAvailable)
+        {
+            var chips = Has(AppFeature.MonitorCPU) || Has(AppFeature.MonitorGPU);
+            if (chips && (Panel(d.PanelSystem, d.PanelTemperatures) || island) || alerts.Contains(MonitorAlertKind.CpuTemperature))
+                kinds.Add(MonitorSamplingKind.Temperature);
+            if (tray.Contains("cpuTemperature") || tray.Contains("gpuTemperature")) kinds.Add(MonitorSamplingKind.TemperatureTray);
+            if (Has(AppFeature.MonitorPower) && (tray.Contains("power") || Panel(d.PanelPower, d.PanelPowerDraw) || island)) kinds.Add(MonitorSamplingKind.PowerDraw);
+            if (Has(AppFeature.MonitorCPU) && (Panel(d.PanelSystem, d.PanelFans) || island)) kinds.Add(MonitorSamplingKind.FanSpeed);
+            if (tray.Contains("fanSpeed")) kinds.Add(MonitorSamplingKind.FanSpeedTray);
+            if (Has(AppFeature.MonitorNetwork) && (Panel(d.PanelNetwork, d.PanelNetworkApps) || d.IslandDetail == MetricDetail.Network)) kinds.Add(MonitorSamplingKind.NetworkProcess);
+        }
 
         var perCore = Has(AppFeature.MonitorCPU) && (d.PanelCoresOpen && Panel(d.PanelSystem, d.PanelCpuRow) || d.IslandDetail == MetricDetail.Cpu);
         return new SamplingPlan(kinds, perCore, d.PanelOpen || island);

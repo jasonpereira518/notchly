@@ -12,6 +12,7 @@ using Notchly.App.Monitor;
 using Notchly.App.Platform.Monitor;
 using Notchly.App.Platform.Shell;
 using Notchly.Core.Features;
+using Notchly.Core.Helper;
 using Notchly.Core.Monitor;
 using Notchly.Core.Notch;
 using Notchly.Core.Settings;
@@ -106,9 +107,9 @@ public sealed class SystemPage
         var cards = new List<Card>();
         var s = _monitor?.Snapshot;
         if (Installed(AppFeature.MonitorCPU))
-            cards.Add(new Card(MetricDetail.Cpu, "CPU", s?.CpuUsage is { } cpu ? MetricFormat.Percent(cpu) : "--", null, s?.CpuUsage, s?.CpuUsage is { } c && SystemPageLayout.UsageIsHot(c)));
+            cards.Add(new Card(MetricDetail.Cpu, "CPU", s?.CpuUsage is { } cpu ? MetricFormat.Percent(cpu) : "--", s?.CpuTemperature is { } cpuTemp ? Heat(cpuTemp) : null, s?.CpuUsage, s?.CpuUsage is { } c && SystemPageLayout.UsageIsHot(c)));
         if (Installed(AppFeature.MonitorGPU))
-            cards.Add(new Card(MetricDetail.Gpu, "GPU", s?.GpuUsage is { } gpu ? MetricFormat.Percent(gpu) : "--", null, s?.GpuUsage, s?.GpuUsage is { } g && SystemPageLayout.UsageIsHot(g)));
+            cards.Add(new Card(MetricDetail.Gpu, "GPU", s?.GpuUsage is { } gpu ? MetricFormat.Percent(gpu) : "--", s?.GpuTemperature is { } gpuTemp ? Heat(gpuTemp) : null, s?.GpuUsage, s?.GpuUsage is { } g && SystemPageLayout.UsageIsHot(g)));
         if (Installed(AppFeature.MonitorMemory))
         {
             var memory = s?.Memory;
@@ -279,11 +280,13 @@ public sealed class SystemPage
                 if (s.Cores is { Count: > 0 } cores) stack.Children.Add(CoreGrid(cores));
                 Rows(stack, ("Logical processors", Environment.ProcessorCount.ToString(CultureInfo.CurrentCulture)),
                     ("Efficiency cores", EfficiencyCores(s.Cores)));
+                HelperRows(stack, s, forGraphics: false);
                 Processes(stack, ProcessKind.Cpu, p => MetricFormat.Percent(p.Value / 100));
                 break;
             case MetricDetail.Gpu:
                 Headline(stack, s.GpuUsage is { } gpu ? MetricFormat.Percent(gpu) : "--", _monitor.History(_monitor.Gpu), 1, Accent, "busiest engine");
                 if (s.Gpus is { } gpus) Rows(stack, gpus.Select(g => (MonitorText.ShortAdapter(g.Adapter.Name), (string?)MetricFormat.Percent(g.Usage))).ToArray());
+                HelperRows(stack, s, forGraphics: true);
                 Processes(stack, ProcessKind.Gpu, p => MetricFormat.Percent(p.Value / 100));
                 break;
             case MetricDetail.Memory:
@@ -311,6 +314,8 @@ public sealed class SystemPage
                 if (s.Power is { } power)
                 {
                     Headline(stack, MonitorText.PowerFlow(power), [], 1, Accent, "the battery's own flow");
+                    if (s.ChipWatts is { } chip && (_settings.GetBool(DefaultsKey.MonitorPwrSystem) || _settings.GetBool(DefaultsKey.MonitorPwrAdapter)))
+                        Rows(stack, ("Processor", Watts(chip.PackageMilliwatts)), ("Graphics", Watts(chip.GraphicsMilliwatts)), ("System", Watts(chip.SystemMilliwatts)), ("Adapter", Watts(chip.AdapterMilliwatts)));
                     Rows(stack, ("Remaining", power.RemainingMilliwattHours is { } rem ? $"{rem / 1000.0:0.0} Wh" : null), ("Time left", MonitorText.RemainingText(power)),
                         ("Charger", power.ExternalConnected ? "Connected" : "Not connected"));
                 }
@@ -322,6 +327,20 @@ public sealed class SystemPage
                 break;
         }
         return stack;
+    }
+
+    private string Heat(double celsius) => TemperatureSupport.Format(celsius, TemperatureSupport.ParseUnit(_settings.GetString(DefaultsKey.TemperatureUnit)));
+
+    private static string? Watts(int? milliwatts) => milliwatts is { } value ? $"{value / 1000.0:0.0} W" : null;
+
+    /// <summary>Temperatures and fans from the elevated helper; with no reading, one line says what is missing.</summary>
+    private void HelperRows(StackPanel stack, SystemSnapshot s, bool forGraphics)
+    {
+        if (!_settings.GetBool(DefaultsKey.MonitorSysTemps)) return;
+        var reading = forGraphics ? s.GpuTemperature : s.CpuTemperature;
+        if (reading is { } celsius) Rows(stack, (forGraphics ? "Graphics temperature" : "Temperature", Heat(celsius)));
+        else if (s.Temperatures is null || s.HelperState != HelperState.Connected) Rows(stack, ("Temperature", HelperClientPolicy.MissingHint(s.HelperState, s.Temperatures is not null)));
+        if (!forGraphics && s.Fans is { Count: > 0 } fans) Rows(stack, fans.Select(f => (f.Name.Length > 0 ? f.Name : $"Fan {f.Index + 1}", (string?)$"{f.Rpm:N0} rpm")).ToArray());
     }
 
     private void Headline(StackPanel stack, string value, IReadOnlyList<double> history, double ceiling, Color color, string caption)
@@ -413,6 +432,12 @@ public sealed class SystemPage
         up.Set(_monitor.History(_monitor.NetUp), ceiling);
         stack.Children.Add(up);
         Rows(stack, ("Received this session", MetricFormat.Bytes(s.NetworkTotals.Down)), ("Sent this session", MetricFormat.Bytes(s.NetworkTotals.Up)));
+        if (_settings.GetBool(DefaultsKey.MonitorNetApps))
+        {
+            if (s.ProcessTraffic is { Count: > 0 } apps)
+                Rows(stack, HelperClientPolicy.ByProgram(apps).Take(8).Select(a => (a.Name, (string?)$"↓ {MetricFormat.NetworkRateCompact(a.DownBytesPerSecond, inBits)}  ↑ {MetricFormat.NetworkRateCompact(a.UpBytesPerSecond, inBits)}")).ToArray());
+            else Rows(stack, ("Apps", s.ProcessTraffic is null ? HelperClientPolicy.MissingHint(s.HelperState, received: false) : "Quiet"));
+        }
         foreach (var address in s.Addresses) Rows(stack, (address.Adapter, address.Address));
 
         var test = _monitor.SpeedTest;

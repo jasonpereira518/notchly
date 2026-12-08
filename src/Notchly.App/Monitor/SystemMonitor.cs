@@ -5,7 +5,9 @@
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Notchly.App.Platform.Bluetooth;
+using Notchly.App.Platform.Helper;
 using Notchly.App.Platform.Monitor;
+using Notchly.Core.Helper;
 using Notchly.Core.Features;
 using Notchly.Core.Monitor;
 using Notchly.Core.Settings;
@@ -32,6 +34,15 @@ public sealed class SystemSnapshot
     public IReadOnlyList<BluetoothAccessory> Peripherals { get; set; } = [];
     public IReadOnlyDictionary<ProcessKind, IReadOnlyList<ProcessRow>> TopProcesses { get; set; } = new Dictionary<ProcessKind, IReadOnlyList<ProcessRow>>();
     public long UptimeSeconds { get; set; }
+
+    // What only the elevated helper reads (null while it is missing, not running, or nothing shows the reading).
+    public IReadOnlyList<SensorReading>? Temperatures { get; set; }
+    public double? CpuTemperature => Temperatures is null ? null : TemperatureSupport.Cpu(Temperatures.Select(t => new TemperatureSensor(t.Name, t.Kind, t.Value)));
+    public double? GpuTemperature => Temperatures is null ? null : TemperatureSupport.GpuTemperature(Temperatures.Select(t => new TemperatureSensor(t.Name, t.Kind, t.Value)));
+    public IReadOnlyList<FanReading>? Fans { get; set; }
+    public PowerDraw? ChipWatts { get; set; }
+    public IReadOnlyList<ProcessTraffic>? ProcessTraffic { get; set; }
+    public HelperState HelperState { get; set; } = HelperState.NotInstalled;
 }
 
 public sealed class SystemMonitor : IDisposable
@@ -39,6 +50,7 @@ public sealed class SystemMonitor : IDisposable
     public const int HistoryCapacity = 120;
 
     private readonly SettingsStore _settings;
+    private readonly HelperClient _helper;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _timer;
     private readonly CpuSampler _cpu = new();
@@ -76,14 +88,32 @@ public sealed class SystemMonitor : IDisposable
     /// <summary>A new snapshot is ready. Raised on the UI thread.</summary>
     public event Action? Updated;
 
-    public SystemMonitor(SettingsStore settings, Dispatcher dispatcher)
+    public SystemMonitor(SettingsStore settings, Dispatcher dispatcher, HelperClient helper)
     {
         _settings = settings;
         _dispatcher = dispatcher;
+        _helper = helper;
+        _helper.Changed += OnHelperChanged;
         SpeedTest = new SpeedTest(_speedTransport, Platform.Monitor.Clock.UnbiasedSeconds, (span, cancellation) => Task.Delay(span, cancellation));
         _timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
         _timer.Tick += (_, _) => OnTick();
         SystemEvents.PowerModeChanged += OnPowerMode;
+    }
+
+    private HelperState _lastHelperState = HelperState.NotInstalled;
+
+    /// <summary>A new reading needs no refresh of its own (the next tick copies it); only a change of state does.</summary>
+    private void OnHelperChanged()
+    {
+        var state = _helper.State;
+        if (state == _lastHelperState) return;
+        _lastHelperState = state;
+        _ = _dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed) return;
+            Snapshot.HelperState = state;
+            Updated?.Invoke();
+        });
     }
 
     public void StartSpeedTest()
@@ -127,10 +157,17 @@ public sealed class SystemMonitor : IDisposable
             _settings.GetBool(DefaultsKey.MonitorShowSystem), _settings.GetBool(DefaultsKey.MonitorSysCPU), _settings.GetBool(DefaultsKey.MonitorSysGPU),
             _settings.GetBool(DefaultsKey.MonitorSysMemory), _settings.GetBool(DefaultsKey.MonitorSysConnectedDevices), _panelCoresOpen && _settings.GetBool(DefaultsKey.MonitorSysCPUCores),
             _settings.GetBool(DefaultsKey.MonitorShowNetwork), _settings.GetBool(DefaultsKey.MonitorShowDisk), _settings.GetBool(DefaultsKey.MonitorShowPower),
-            _settings.GetBool(DefaultsKey.MonitorPwrPeripherals), TrayMetrics(), AlertKinds(installed), HasBattery);
+            _settings.GetBool(DefaultsKey.MonitorPwrPeripherals), TrayMetrics(), AlertKinds(installed), HasBattery,
+            HelperAvailable: HelperClient.IsInstalled(), PanelTemperatures: _settings.GetBool(DefaultsKey.MonitorSysTemps), PanelNetworkApps: _settings.GetBool(DefaultsKey.MonitorNetApps),
+            PanelPowerDraw: _settings.GetBool(DefaultsKey.MonitorPwrSystem) || _settings.GetBool(DefaultsKey.MonitorPwrAdapter), PanelFans: _settings.GetBool(DefaultsKey.MonitorSysTemps));
         var plan = SamplingPlan.Compute(demand);
         var changed = !plan.Kinds.SetEquals(_plan.Kinds) || plan.Foreground != _plan.Foreground || plan.PerCore != _plan.PerCore;
         _plan = plan;
+        // The helper reads only what the plan needs; with nothing to read it is disconnected and the hardware closes.
+        // The graphics processor is read only while a surface or a tray readout shows it (the processor's alert must not wake it).
+        var tray = TrayMetrics();
+        var graphics = installed.Contains(AppFeature.MonitorGPU) && (plan.Foreground || tray.Contains("gpuTemperature")) || tray.Contains("power");
+        _helper.SetSubscription(HelperClientPolicy.Channels(plan.Kinds, graphics), HelperClientPolicy.IntervalSeconds(plan.Kinds, Interval(), plan.Foreground));
         if (plan.IsIdle)
         {
             // Nothing needs a reading: the timer stops and the baselines go, so the next opening starts clean.
@@ -164,7 +201,8 @@ public sealed class SystemMonitor : IDisposable
                      (DefaultsKey.MenuBarCPU, "cpu"), (DefaultsKey.MenuBarGPU, "gpu"), (DefaultsKey.MenuBarMemory, "memory"), (DefaultsKey.MenuBarNetwork, "network"),
                      (DefaultsKey.MenuBarDiskUsage, "diskUsage"), (DefaultsKey.MenuBarDiskActivity, "diskActivity"), (DefaultsKey.MenuBarBattery, "battery"),
                      (DefaultsKey.MenuBarBatteryTime, "batteryTime"), (DefaultsKey.MenuBarPeripheralBattery, "peripheralBattery"),
-                     (DefaultsKey.MenuBarConnectedDevices, "connectedDevices"),
+                     (DefaultsKey.MenuBarConnectedDevices, "connectedDevices"), (DefaultsKey.MenuBarCPUTemperature, "cpuTemperature"),
+                     (DefaultsKey.MenuBarGPUTemperature, "gpuTemperature"), (DefaultsKey.MenuBarPower, "power"), (DefaultsKey.MenuBarFanSpeed, "fanSpeed"),
                  })
             if (_settings.GetBool(key)) metrics.Add(name);
         return metrics;
@@ -177,6 +215,7 @@ public sealed class SystemMonitor : IDisposable
         if (_settings.GetBool(DefaultsKey.MonitorAlertMemory) && installed.Contains(AppFeature.MonitorMemory)) kinds.Add(MonitorAlertKind.Memory);
         if (_settings.GetBool(DefaultsKey.MonitorAlertDisk) && installed.Contains(AppFeature.MonitorDisk)) kinds.Add(MonitorAlertKind.Disk);
         if (_settings.GetBool(DefaultsKey.MonitorAlertBattery) && installed.Contains(AppFeature.MonitorPower)) kinds.Add(MonitorAlertKind.Battery);
+        if (_settings.GetBool(DefaultsKey.MonitorAlertCPUTemperature) && installed.Contains(AppFeature.MonitorCPU)) kinds.Add(MonitorAlertKind.CpuTemperature);
         return kinds;
     }
 
@@ -252,6 +291,7 @@ public sealed class SystemMonitor : IDisposable
         if (kinds.Contains(MonitorSamplingKind.ConnectedDevices)) s.Devices = await UsbSampler.ReadAsync().ConfigureAwait(false);
         if (kinds.Contains(MonitorSamplingKind.PeripheralBattery)) s.Peripherals = ReadPeripherals();
         s.UptimeSeconds = Environment.TickCount64 / 1000;
+        ReadHelper(s, kinds);
 
         if (plan.Foreground && processKinds.Count > 0 && (cpuRead || kinds.Contains(MonitorSamplingKind.Cpu) || _tick % 2 == 0))
         {
@@ -262,6 +302,17 @@ public sealed class SystemMonitor : IDisposable
         else if (processKinds.Count == 0) s.TopProcesses = new Dictionary<ProcessKind, IReadOnlyList<ProcessRow>>();
 
         _ = _dispatcher.BeginInvoke(() => Publish(plan, kinds));
+    }
+
+    /// <summary>Copies the helper's latest readings for the kinds being sampled; a missing or stale reading becomes null, so its row hides.</summary>
+    private void ReadHelper(SystemSnapshot s, HashSet<MonitorSamplingKind> kinds)
+    {
+        s.HelperState = _helper.State;
+        var readings = _helper.Readings;
+        if (kinds.Contains(MonitorSamplingKind.Temperature) || kinds.Contains(MonitorSamplingKind.TemperatureTray)) s.Temperatures = readings?.Temperatures;
+        if (kinds.Contains(MonitorSamplingKind.FanSpeed) || kinds.Contains(MonitorSamplingKind.FanSpeedTray)) s.Fans = readings?.Fans;
+        if (kinds.Contains(MonitorSamplingKind.PowerDraw)) s.ChipWatts = readings?.Power;
+        if (kinds.Contains(MonitorSamplingKind.NetworkProcess)) s.ProcessTraffic = _helper.ProcessNetwork?.Processes;
     }
 
     private void Publish(SamplingPlan plan, HashSet<MonitorSamplingKind> kinds)
@@ -310,6 +361,7 @@ public sealed class SystemMonitor : IDisposable
     {
         _disposed = true;
         _timer.Stop();
+        _helper.Changed -= OnHelperChanged;
         SystemEvents.PowerModeChanged -= OnPowerMode;
         StopPeripherals();
         _gpu.Dispose();

@@ -25,7 +25,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Notchly.Core\Notchly.Core.csproj" />
+    <!-- The elevated helper is built with the app and carried beside it in Helper\; installing it copies it under Program Files. -->
+    <ProjectReference Include="..\Notchly.Helper\Notchly.Helper.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
+
+  <Target Name="CarryTheHelper" AfterTargets="Build">
+    <ItemGroup>
+      <HelperFiles Include="..\Notchly.Helper\bin\$(Configuration)\$(TargetFramework)\**\*" Exclude="..\Notchly.Helper\bin\$(Configuration)\$(TargetFramework)\**\*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HelperFiles)" DestinationFiles="@(HelperFiles->'$(OutDir)Helper\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />

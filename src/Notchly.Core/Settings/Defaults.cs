@@ -124,7 +124,7 @@ public static class Defaults
         [DefaultsKey.MicMuteMutedDevices] = new List<string>(),
         [DefaultsKey.MicMuteSavedVolume] = 0.75,
 
-        // Monitor (upstream names and defaults; temperatures and fans arrive with M12)
+        // Monitor (upstream names and defaults)
         [DefaultsKey.MonitorInterval] = 2,
         [DefaultsKey.NetworkSpeedUnit] = "bytes",
         [DefaultsKey.MonitorMemoryMetric] = "used",
@@ -180,7 +180,26 @@ public static class Defaults
         [DefaultsKey.MenuBarNetworkUploadFirst] = false,
         [DefaultsKey.MenuBarUsageBarMediumThreshold] = 70,
         [DefaultsKey.MenuBarUsageBarHighThreshold] = 90,
-        [DefaultsKey.MenuBarMetricOrder] = "cpu,gpu,memory,battery,batteryTime,peripheralBattery,network,diskUsage,diskActivity,connectedDevices",
+        [DefaultsKey.MenuBarMetricOrder] = "cpu,cpuTemperature,gpu,gpuTemperature,memory,battery,batteryTime,peripheralBattery,network,diskUsage,diskActivity,connectedDevices,power,fanSpeed",
+        // Elevated helper (M12a): readings only the administrator service can take (upstream names and defaults)
+        [DefaultsKey.TemperatureUnit] = "celsius",
+        [DefaultsKey.MenuBarCPUTemperature] = false,
+        [DefaultsKey.MenuBarGPUTemperature] = false,
+        [DefaultsKey.MenuBarBatteryTemperature] = false,
+        [DefaultsKey.MenuBarPower] = false,
+        [DefaultsKey.MenuBarFanSpeed] = false,
+        [DefaultsKey.MenuBarCombineTemperatures] = true,
+        [DefaultsKey.MonitorSysTemps] = true,
+        [DefaultsKey.MonitorNetApps] = true,
+        [DefaultsKey.MonitorPwrTemperature] = true,
+        [DefaultsKey.MonitorPwrSystem] = true,
+        [DefaultsKey.MonitorPwrAdapter] = true,
+        [DefaultsKey.MonitorGraphPower] = true,
+        [DefaultsKey.MonitorAlertCPUTemperature] = false,
+        [DefaultsKey.MonitorAlertCPUTemperatureThreshold] = 90,
+        [DefaultsKey.MonitorAlertBatteryTemperature] = false,
+        [DefaultsKey.MonitorAlertBatteryTemperatureThreshold] = 40,
+        [DefaultsKey.FanControlHelperVersion] = 0,
         [DefaultsKey.NotchEnabled] = false,
 
         // Shape and placement

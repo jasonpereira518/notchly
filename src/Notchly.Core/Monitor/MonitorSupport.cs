@@ -274,7 +274,7 @@ public sealed class SustainedAlertGate
     public void Reset() { _heldSince = null; _lastReadingAt = null; }
 }
 
-public enum MonitorAlertKind { Cpu, Memory, Disk, Battery }
+public enum MonitorAlertKind { Cpu, Memory, Disk, Battery, CpuTemperature }
 
 public static class AlertRules
 {
@@ -289,6 +289,9 @@ public static class AlertRules
     public static int DiskFreePercent(int stored) => SanitizedPercent(stored, DefaultDiskFreePercent, 5, 30);
     public static int BatteryPercent(int stored) => SanitizedPercent(stored, DefaultBatteryPercent, 5, 50);
     public static int CooldownMinutes(int stored) => Cooldowns.Contains(stored) ? stored : DefaultCooldownMinutes;
+    public const int DefaultCpuTemperatureThreshold = 90;
+    /// <summary>The processor temperature limit, in degrees Celsius, within 60…105.</summary>
+    public static int CpuTemperatureThreshold(int stored) => SanitizedPercent(stored, DefaultCpuTemperatureThreshold, 60, 105);
 
     /// <summary>The first disk of 10 GB or more whose free share is under the threshold.</summary>
     public static T? LowDisk<T>(IEnumerable<T> disks, Func<T, (ulong Total, ulong Free)> read, int thresholdPercent) where T : class =>
@@ -335,12 +338,14 @@ public static class TrayReadout
 
     /// <summary>The metrics a tray readout can show, in upstream's default order (the ones Windows can read).</summary>
     public static readonly IReadOnlyList<string> DefaultOrder =
-        ["cpu", "gpu", "memory", "battery", "batteryTime", "peripheralBattery", "network", "diskUsage", "diskActivity", "connectedDevices"];
+        ["cpu", "cpuTemperature", "gpu", "gpuTemperature", "memory", "battery", "batteryTime", "peripheralBattery", "network", "diskUsage", "diskActivity",
+         "connectedDevices", "power", "fanSpeed"];
 
     public static string Label(string metric) => metric switch
     {
         "cpu" => "CPU", "gpu" => "GPU", "memory" => "RAM", "diskUsage" or "diskActivity" => "DSK", "network" => "NET", "battery" => "BAT",
         "batteryTime" => "LEFT", "peripheralBattery" => "ACC", "connectedDevices" => "USB",
+        "cpuTemperature" => "CPUT", "gpuTemperature" => "GPUT", "power" => "PWR", "fanSpeed" => "FAN",
         _ => metric.ToUpperInvariant(),
     };
 }

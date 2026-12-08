@@ -39,6 +39,7 @@ public partial class App : Application
     /// <summary>The one shelf, shared by the island's Files page and the floating Shelf card.</summary>
     public Island.Files.ShelfService Shelf => _shelf ??= new Island.Files.ShelfService(Dispatcher);
     public Monitor.SystemMonitor Monitor { get; private set; } = null!;
+    public Platform.Helper.HelperClient Helper { get; private set; } = null!;
     public Monitor.MonitorAlertService MonitorAlerts { get; private set; } = null!;
     public TrayReadoutService TrayReadouts { get; private set; } = null!;
     public FeatureRuntime Features { get; private set; } = null!;
@@ -121,7 +122,8 @@ public partial class App : Application
                 return true;
             },
         });
-        Monitor = new Monitor.SystemMonitor(Settings, Dispatcher);
+        Helper = new Platform.Helper.HelperClient();
+        Monitor = new Monitor.SystemMonitor(Settings, Dispatcher, Helper);
         TrayReadouts = new TrayReadoutService(this);
         MonitorAlerts = new Monitor.MonitorAlertService(Settings, Monitor, (title, body) => Tray?.Notify(title, body));
         foreach (var feature in new[] { AppFeature.MonitorCPU, AppFeature.MonitorGPU, AppFeature.MonitorMemory, AppFeature.MonitorNetwork,
@@ -378,7 +380,7 @@ public partial class App : Application
         try
         {
             // One service failing to stop must not skip the rest, above all the settings' final write.
-            foreach (var service in new IDisposable?[] { Features, _shelf, ClipboardWatch, TrayReadouts, MonitorAlerts, Monitor, Tray, Scroll,
+            foreach (var service in new IDisposable?[] { Features, _shelf, ClipboardWatch, TrayReadouts, MonitorAlerts, Monitor, Helper, Tray, Scroll,
                                                          Passwords, InputGate, Hotkeys, Input, Settings })
             {
                 try { service?.Dispose(); }

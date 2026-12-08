@@ -25,3 +25,7 @@ The optional helper service (`src/Notchly.Helper`) links **LibreHardwareMonitor*
 temperatures, fan speeds and power. It talks to the CPU through the **PawnIO** driver, <https://pawnio.eu>, which the user installs
 separately; Notchly neither bundles nor removes it. Per-process network use is read through Microsoft's **TraceEvent** library
 (`Microsoft.Diagnostics.Tracing.TraceEvent`, MIT license).
+
+Fan control on HP OMEN laptops uses the BIOS WMI commands documented by the behaviour of the Linux kernel's `hp-wmi` driver
+(GPL-2.0-or-later) and of **OmenMon** (<https://github.com/OmenMon/OmenMon>, GPL-3.0). Notchly implements them itself and
+copies no code from either.

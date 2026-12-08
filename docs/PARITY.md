@@ -2,7 +2,7 @@
 
 Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate whenever a feature's status changes.
 
-**68 ported**, 1 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
+**69 ported**, 0 planned, 5 built into Windows, 6 not applicable — 80 upstream features.
 
 ## Windows & Taskbar
 
@@ -122,5 +122,5 @@ Generated from `src/Notchly.Core/Features/FeatureCatalog.cs`; regenerate wheneve
 | `monitorDisk` | Disk | ✅ Ported | M5 |  |
 | `monitorPower` | Power | ✅ Ported | M5 |  |
 | `connectedDevices` | Connected devices | ✅ Ported | M5 |  |
-| `fanControl` | Fan control | 🛠️ Planned | M12 |  |
+| `fanControl` | Fan control | ✅ Ported | M12 |  |
 

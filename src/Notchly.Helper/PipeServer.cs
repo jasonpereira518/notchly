@@ -20,9 +20,11 @@ internal sealed class PipeServer
     private readonly string _pipeName;
     private readonly string _version;
     private int _connections;
+    private readonly Notchly.Core.Fans.FanController? _fans;
 
-    public PipeServer(IReadingsSource source, string userSid, Func<string?> installedApp, string version, string? pipeName = null)
+    public PipeServer(IReadingsSource source, string userSid, Func<string?> installedApp, string version, string? pipeName = null, Notchly.Core.Fans.FanController? fans = null)
     {
+        _fans = fans;
         _source = source;
         _userSid = userSid;
         _installedApp = installedApp;
@@ -78,7 +80,7 @@ internal sealed class PipeServer
                     HelperLog.Write($"Refused a client that is not the installed app: {image ?? "unknown"}");
                     return;
                 }
-                var session = new HelperSession(_source, _version);
+                var session = new HelperSession(_source, _version, fans: _fans);
                 await session.RunAsync(pipe, cancel).ConfigureAwait(false);
                 HelperLog.Write($"Client left: {session.EndedBecause}");
             }

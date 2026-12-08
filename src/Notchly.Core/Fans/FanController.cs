@@ -47,6 +47,12 @@ public sealed class FanController(IFanHardware hardware, IFanTemperatures temper
 
     public bool CanControl { get { lock (_gate) return hardware.CanControl; } }
 
+    /// <summary>The fans' speeds for the monitor; null where they cannot be read.</summary>
+    public IReadOnlyList<FanControlFanReading>? ReadFans()
+    {
+        lock (_gate) return hardware.CanControl ? hardware.Read() : null;
+    }
+
     private FanControlSnapshot Snapshot(IReadOnlyList<FanControlTemperatureReading>? sources = null) =>
         new(hardware.Read() ?? [], IsCooling, StopReason, CoolingLevel, Configuration, sources);
 

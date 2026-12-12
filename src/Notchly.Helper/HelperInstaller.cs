@@ -84,7 +84,7 @@ internal static class HelperInstaller
         var marker = new FanMarker();
         if (!marker.Exists) return;
         if (FanHardware().RestoreAutomatic() && marker.Remove()) Say("Fans returned to the system");
-        else Say("The fans could not be returned; the firmware drops the setting within two minutes");
+        else Say("The fans could not be returned; restarting the PC does");
     }
 
     /// <summary>0 when installed and running, 2 when installed but stopped, 3 when not installed.</summary>

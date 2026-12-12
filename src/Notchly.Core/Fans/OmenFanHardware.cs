@@ -95,11 +95,12 @@ public interface IFanHardware
 
 public sealed class OmenFanHardware : IFanHardware
 {
-    /// <summary>The firmware drops a manual setting after 120 s; it is written again well before that.</summary>
+    /// <summary>Linux reports that the firmware drops a manual setting after 120 s, so it is written again well before that. Nothing relies on
+    /// the drop: on the 8BAB tried here a level written once was still in force after three minutes.</summary>
     public static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(60);
 
-    /// <summary>Fans take a while to reach a new speed; they are not judged before this.</summary>
-    public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(10);
+    /// <summary>Fans take a while to reach a new speed (about 12 s from a standstill to the top); they are not judged before this.</summary>
+    public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(20);
 
     /// <summary>How far below the asked level a fan may run and still count as following it (500 RPM).</summary>
     public const int LevelTolerance = 5;

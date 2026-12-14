@@ -287,7 +287,7 @@ public static class FeatureCatalog
         Add(AppFeature.MonitorDisk, g, "Disk", "Disk space and activity.", Glyph.Disk2, none, true, WindowsStatus.Ported, "M5");
         Add(AppFeature.MonitorPower, g, "Power", "Battery health, charge rate and power use.", Glyph.Power, none, true, WindowsStatus.Ported, "M5");
         Add(AppFeature.ConnectedDevices, g, "Connected devices", "USB devices and peripheral batteries.", Glyph.Usb, none, true, WindowsStatus.Ported, "M5");
-        Add(AppFeature.FanControl, g, "Fan control", "OMEN fan speeds and curves (beta, needs admin helper).", Glyph.Fan, none, false, P, "M12");
+        Add(AppFeature.FanControl, g, "Fan control", "OMEN fan speeds and curves (beta, needs the elevated helper).", Glyph.Fan, none, true, WindowsStatus.Ported, "M12");
 
         return list;
     }

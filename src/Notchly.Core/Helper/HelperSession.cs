@@ -12,8 +12,6 @@ public interface IReadingsSource
     /// <summary>The channels this PC can actually provide.</summary>
     HelperChannel Available { get; }
 
-    bool HasFanControl { get; }
-
     /// <summary>Starts reading the channels for one subscriber; disposing it stops them (the hardware is closed with the last one).</summary>
     IDisposable Subscribe(HelperChannel channels);
 
@@ -29,10 +27,14 @@ public sealed class HelperSession
     private readonly TimeSpan _second;
     private readonly TimeSpan _helloTimeout;
     private readonly TimeSpan _idle;
+    private readonly Fans.FanController? _fans;
+    private readonly string _session = Guid.NewGuid().ToString("N");
 
     /// <param name="second">What "one second" lasts; tests shrink it.</param>
-    public HelperSession(IReadingsSource source, string helperVersion, TimeSpan? second = null, TimeSpan? helloTimeout = null, TimeSpan? idle = null)
+    /// <param name="fans">The one fan controller all clients share; null where fans cannot be controlled.</param>
+    public HelperSession(IReadingsSource source, string helperVersion, TimeSpan? second = null, TimeSpan? helloTimeout = null, TimeSpan? idle = null, Fans.FanController? fans = null)
     {
+        _fans = fans;
         _source = source;
         _helperVersion = helperVersion;
         _second = second ?? TimeSpan.FromSeconds(1);
@@ -75,6 +77,11 @@ public sealed class HelperSession
         catch (InvalidDataException e) { EndedBecause = $"damaged message: {e.Message}"; }
         catch (IOException e) { EndedBecause = $"connection lost: {e.Message}"; }
         catch (ObjectDisposedException) { EndedBecause = "connection closed"; }
+        finally
+        {
+            // A client that goes away, however it goes, never keeps the fans.
+            _fans?.Disconnected(_session);
+        }
     }
 
     private async Task<bool> HandshakeAsync(Stream stream, Func<HelperEnvelope, Task> send, CancellationToken cancel)
@@ -98,7 +105,7 @@ public sealed class HelperSession
             EndedBecause = error.Code;
             return false;
         }
-        await send(HelperProtocol.Pack(HelperMessageType.HelloReply, first.Id, new HelloReply(HelperProtocol.Version, _helperVersion, _source.Available, _source.HasFanControl))).ConfigureAwait(false);
+        await send(HelperProtocol.Pack(HelperMessageType.HelloReply, first.Id, new HelloReply(HelperProtocol.Version, _helperVersion, _source.Available, _fans?.CanControl ?? false))).ConfigureAwait(false);
         return true;
     }
 
@@ -160,9 +167,13 @@ public sealed class HelperSession
                         subscription = (clean.Channels & _source.Available, clean.IntervalSeconds);
                         Restart();
                         break;
+                    case HelperMessageType.FanStatus or HelperMessageType.FanHeartbeat or HelperMessageType.FanRestore or HelperMessageType.FanApply
+                        when FanReply(message) is { } reply:
+                        await send(HelperProtocol.Pack(HelperMessageType.FanReply, message.Id, reply)).ConfigureAwait(false);
+                        break;
                     default:
                         await send(HelperProtocol.Pack(HelperMessageType.Error, message.Id, new ErrorReply(
-                            message.Type == HelperMessageType.Subscribe ? HelperErrorCode.BadMessage : HelperErrorCode.Unsupported, $"Cannot handle {message.Type}."))).ConfigureAwait(false);
+                            message.Type is HelperMessageType.Subscribe or HelperMessageType.FanApply ? HelperErrorCode.BadMessage : HelperErrorCode.Unsupported, $"Cannot handle {message.Type}."))).ConfigureAwait(false);
                         if (++bad >= 3) { EndedBecause = "too many bad messages"; return; }
                         break;
                 }
@@ -175,6 +186,19 @@ public sealed class HelperSession
             held?.Dispose();
             pushing?.Dispose();
         }
+    }
+
+    /// <summary>The controller's answer to a fan message; null for a damaged one.</summary>
+    private Fans.FanControlResponse? FanReply(HelperEnvelope message)
+    {
+        if (_fans is null) return Fans.FanControlResponse.Failure(Fans.FanControlErrorCode.UnsupportedHardware);
+        return message.Type switch
+        {
+            HelperMessageType.FanStatus => _fans.Status(),
+            HelperMessageType.FanHeartbeat => _fans.Heartbeat(_session),
+            HelperMessageType.FanRestore => _fans.RestoreAutomatic(),
+            _ => HelperProtocol.Unpack<FanApplyRequest>(message) is { Configuration.Curves: not null } request ? _fans.Apply(_session, request.Configuration) : null,
+        };
     }
 
     /// <summary>Only what was asked for: a client that subscribed to temperatures does not receive fans or watts.</summary>

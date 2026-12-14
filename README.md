@@ -87,6 +87,9 @@ for the porting plan.
     something shows them. Windows reports no temperatures, fan speeds, processor and graphics power, or per-app network use to
     apps, so those come from an optional elevated helper (M12a): a small Windows service you install once from Settings → System
     monitor (one permission prompt), that talks only to your account and this copy of Notchly. Without it everything else works.
+  - **Fan control** (beta, M12b): on an HP OMEN 16 (board 8BAB) the panel can hold the fans at a speed you pick, follow a
+    temperature curve, or switch them to maximum, through the helper. The system takes them back if Notchly closes, the PC
+    sleeps, a sensor stops answering or the chips run too hot.
   - **Energy** (M6): **Keep awake** holds Windows awake for a length you pick, until a time, or until you stop it, with extend buttons,
     a battery limit, pause while locked, a pointer nudge, rules (an external display, mains power, certain apps), a countdown on
     the island and in the tray menu, and closed-lid mode that changes Windows' lid action for the session and always puts it

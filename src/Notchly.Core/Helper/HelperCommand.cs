@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Notchly.Core.Helper;
 
-public enum HelperAction { RunService, RunConsole, Install, Uninstall, Status, Invalid }
+public enum HelperAction { RunService, RunConsole, Install, Uninstall, Status, ProbeFans, Invalid }
 
 public sealed record HelperCommand(HelperAction Action, string? UserSid = null, string? AppPath = null, string? Error = null)
 {
@@ -21,6 +21,7 @@ public sealed record HelperCommand(HelperAction Action, string? UserSid = null, 
         {
             case "--console" when args.Count == 1: return new HelperCommand(HelperAction.RunConsole);
             case "--status" when args.Count == 1: return new HelperCommand(HelperAction.Status);
+            case "--probe-fans" when args.Count == 1: return new HelperCommand(HelperAction.ProbeFans);
             case "--uninstall" when args.Count == 1: return new HelperCommand(HelperAction.Uninstall);
             case "--install":
                 string? sid = null, app = null;

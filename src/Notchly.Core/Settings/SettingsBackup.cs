@@ -36,6 +36,8 @@ public static class SettingsBackup
         DefaultsKey.RunElevatedAtLogin,
         // Which helper protocol this PC last spoke to means nothing on another.
         DefaultsKey.FanControlHelperVersion,
+        // Fans left in this app's control, and the setting to bring back, belong to this PC's fans.
+        DefaultsKey.FanControlRecoveryNeeded, DefaultsKey.FanControlResumeConfiguration,
         // A camera id, a window position and folders of pictures name things on this machine.
         DefaultsKey.CameraPreviewDeviceId, DefaultsKey.ScratchpadWindowOrigin, DefaultsKey.WallpaperOwnPaths, DefaultsKey.WallpaperExcludedOwnPaths,
         // What the command bar learned, and the folders it searches, belong to this machine (the habit digests mean nothing without their key).

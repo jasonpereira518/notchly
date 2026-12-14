@@ -2,7 +2,7 @@
 // Settings → System monitor: the Windows counterpart of upstream's UI/Settings/MonitorSettings.swift and
 // MonitorAlertsControls.swift: how often it reads and in which units, which blocks the panel shows, the alerts with
 // their thresholds, and the tray readouts. Temperatures, fan speeds, power and per-app network use come from the elevated helper
-// (M12), installed from the Helper section; upstream's reordering of the panel's blocks is not ported.
+// (M12), installed from the Helper section, which fan control uses too; upstream's reordering of the panel's blocks is not ported.
 using System.Windows;
 using System.Windows.Controls;
 using Notchly.App.Platform.Helper;
@@ -53,6 +53,8 @@ internal sealed partial class SettingsPages
                      ("Battery health", DefaultsKey.MonitorPwrHealth), ("Accessory batteries", DefaultsKey.MonitorPwrPeripherals),
                  })
             page.Children.Add(Toggle(title, null, key, ""));
+
+        page.Children.Add(Toggle("Fan control (beta)", "System, manual and curve control of an HP OMEN's fans, in the panel. Install Fan control in Features and the helper above.", DefaultsKey.PanelShowFanControl, ""));
 
         page.Children.Add(Section("Alerts"));
         page.Children.Add(Caption("Notifications for sustained load and low resources. A kind says nothing again until its cooldown is over."));
@@ -125,7 +127,7 @@ internal sealed partial class SettingsPages
         page.Children.Add(status);
         page.Children.Add(hint);
         page.Children.Add(buttons);
-        page.Children.Add(Caption("The helper is a small Windows service that runs as an administrator and talks only to this copy of Notchly, for your account. It reads sensors; it never changes anything on its own."));
+        page.Children.Add(Caption("The helper is a small Windows service that runs as an administrator and talks only to this copy of Notchly, for your account. It reads sensors, and changes fan speeds only when you ask it to in the panel's Fan control (beta, HP OMEN)."));
         Refresh();
     }
 

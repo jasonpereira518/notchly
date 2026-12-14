@@ -59,6 +59,7 @@ internal static class HelperInstaller
             HelperLog.EnsureSecure();
             Say("Uninstalling");
             StopAndDeleteService();
+            RestoreFansLeftBehind();
             Registry.LocalMachine.DeleteSubKeyTree(HelperAccess.RegistryKey, throwOnMissingSubKey: false);
             DeleteFolder(Folder);
             Say("Uninstalled");
@@ -69,6 +70,21 @@ internal static class HelperInstaller
             HelperLog.Write(LogName, "Uninstall failed", e);
             return 1;
         }
+    }
+
+    public static Notchly.Core.Fans.IFanHardware FanHardware()
+    {
+        var clock = Stopwatch.StartNew();
+        return new Notchly.Core.Fans.OmenFanHardware(new OmenBios(), OmenBios.BoardProduct(), () => clock.Elapsed);
+    }
+
+    /// <summary>The service gives the fans back as it stops; if it could not (it crashed, say), this does before the helper is gone.</summary>
+    private static void RestoreFansLeftBehind()
+    {
+        var marker = new FanMarker();
+        if (!marker.Exists) return;
+        if (FanHardware().RestoreAutomatic() && marker.Remove()) Say("Fans returned to the system");
+        else Say("The fans could not be returned; restarting the PC does");
     }
 
     /// <summary>0 when installed and running, 2 when installed but stopped, 3 when not installed.</summary>

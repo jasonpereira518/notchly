@@ -25,6 +25,7 @@ internal static class Program
             case HelperAction.Install: return HelperInstaller.Install(command.UserSid!, command.AppPath!);
             case HelperAction.Uninstall: return HelperInstaller.Uninstall();
             case HelperAction.Status: return HelperInstaller.Status();
+            case HelperAction.ProbeFans: return FanProbe.Run();
             case HelperAction.RunConsole: return await RunConsoleAsync();
             default: return RunService(args);
         }
@@ -56,11 +57,14 @@ internal static class Program
         if (sid is null || !HelperAccess.IsUserSid(sid)) { Console.Error.WriteLine("This account cannot be used."); return 1; }
         var (registeredSid, registeredApp) = HelperInstaller.ReadRegistry();
         if (app is null && registeredApp is null) { Console.Error.WriteLine("Set NOTCHLY_HELPER_APP to the full path of the Notchly.exe that may connect."); return 1; }
-        IReadingsSource source = fake ? new FakeReadingsSource() : new HardwareReadingsSource();
-        var server = new PipeServer(source, registeredSid ?? sid, () => app ?? registeredApp, Version, pipe);
+        var hardware = fake ? null : new HardwareReadingsSource();
+        IReadingsSource source = hardware is null ? new FakeReadingsSource() : hardware;
+        // The console run never touches real fans: only the installed service does.
+        using var fans = fake ? new FanHost(new FakeFanHardware(), new FakeFanTemperatures(), new MemoryFanMarker()) : null;
+        var server = new PipeServer(source, registeredSid ?? sid, () => app ?? registeredApp, Version, pipe, fans?.Controller);
         Console.WriteLine($"Notchly helper {Version} (console). Press Ctrl+C to stop.");
         await server.RunAsync(stop.Token);
-        (source as IDisposable)?.Dispose();
+        hardware?.Dispose();
         return 0;
     }
 }
@@ -82,7 +86,9 @@ internal sealed class HelperService : BackgroundService
         }
         using var source = new HardwareReadingsSource();
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.1.0";
-        var server = new PipeServer(source, sid!, () => HelperInstaller.ReadRegistry().AppPath, version);
+        using var fans = new FanHost(HelperInstaller.FanHardware(), new LibreFanTemperatures(source.Sensors), new FanMarker());
+        source.Fans = fans.Controller;
+        var server = new PipeServer(source, sid!, () => HelperInstaller.ReadRegistry().AppPath, version, fans: fans.Controller);
         HelperLog.Write($"Service started (version {version}, protocol {HelperProtocol.Version})");
         try { await server.RunAsync(stoppingToken); }
         catch (OperationCanceledException) { }

@@ -84,8 +84,8 @@ internal sealed class LibreSensorSource : IDisposable
         return _computer;
     }
 
-    /// <summary>One read of everything; null when the hardware cannot be opened.</summary>
-    public ReadingsPush? Read(long sequence)
+    /// <summary>One read of everything (or only the processor and graphics, for the fan watchdog); null when the hardware cannot be opened.</summary>
+    public ReadingsPush? Read(long sequence, bool chipsOnly = false)
     {
         lock (_gate)
         {
@@ -101,6 +101,7 @@ internal sealed class LibreSensorSource : IDisposable
                 foreach (var hardware in computer.Hardware)
                 {
                     if (_graphicsUsers == 0 && hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel) continue;
+                    if (chipsOnly && hardware.HardwareType is not (HardwareType.Cpu or HardwareType.GpuNvidia or HardwareType.GpuAmd)) continue;
                     Visit(hardware, temperatures, fans, ref package, ref cores, ref graphics);
                 }
             }

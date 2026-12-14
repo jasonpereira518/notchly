@@ -204,6 +204,7 @@ public class HelperProtocolTests
     [InlineData("--CONSOLE", HelperAction.RunConsole)]
     [InlineData("--status", HelperAction.Status)]
     [InlineData("--uninstall", HelperAction.Uninstall)]
+    [InlineData("--probe-fans", HelperAction.ProbeFans)]
     public void SimpleCommandsParse(string arg, HelperAction expected) => Assert.Equal(expected, HelperCommand.Parse([arg]).Action);
 
     [Fact]
